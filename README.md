@@ -24,6 +24,9 @@ E mais:
 - **Visual personalizado** 🎨: mude cabelo, roupa, boné e acessório de cada agente pela página.
 - **Estilos de escritório** 🏢: startup, hacker neon, cafeteria e espaço — cada um muda parede, piso e decoração.
 - **Pet do escritório** 🐾: gato ou cachorro (várias cores) passeando pelo corredor, tirando sonecas e dormindo de noite.
+- **Festinha de pizza** 🍕: de surpresa, chega uma entrega e quem está de bobeira vai comer junto no corredor.
+- **Comemoração de entrega** 🎉: chuva de confete quando um agente termina uma tarefa.
+- **Sons opcionais** 🔊: teclado, bolinha de sinuca e sininho de tarefa pronta — desligados por padrão, liga no botão.
 
 O escritório é dividido em **salas configuráveis** (ex.: Código, Design, Jogos) — cada agente senta na sala dele. A aparência dos bonecos é gerada do id do agente: tons de pele, 5 cabelos, cores de roupa e acessórios (boné, fone, óculos), tudo procedural. A decoração é sua: **catálogo de 19 objetos** e modo edição com arrastar-e-soltar, direto do celular.
 
@@ -155,7 +158,7 @@ server/index.js        servidor HTTP + SSE + estado dos agentes
 bin/init.js            instalador: configura os hooks das IAs sozinho (npx github:mv1rcus/pixel-office)
 docs/                  página web (também é o site do GitHub Pages)
 docs/office.js         desenho do escritório e dos personagens (puro, testável)
-docs/ui.js             popover, placar, avisos, dia/noite, temas, estilos, pets, modo TV, editor de visual
+docs/ui.js             popover, placar, avisos, sons, dia/noite, temas, estilos, pets, modo TV, editor de visual
 docs/app.js            ligação navegador: SSE -> canvas
 docs/index.html        página mobile-first (instalável como app/PWA)
 docs/demo/             demo estática com agentes simulados (a fonte do GIF acima)
@@ -201,7 +204,8 @@ POST `/api/events` com `Authorization: Bearer TOKEN`:
 - [x] instalador que configura os hooks sozinho (`npx github:mv1rcus/pixel-office`)
 - [x] temas prontos de escritório (startup, hacker neon, cafeteria, espaço)
 - [x] pets passeando e dormindo pelo escritório
-- [ ] eventos divertidos (pizza, comemoração de tarefa grande)
+- [x] eventos divertidos (pizza de surpresa, confete de tarefa pronta)
+- [x] sons opcionais (teclado, sinuca, sininho) com botão liga/desliga
 - [ ] botão compartilhar (imagem/vídeo curto do escritório)
 - [ ] mais IAs de código (só as com hook real)
 - [ ] criar agente pela página (lançar sessão num diretório)

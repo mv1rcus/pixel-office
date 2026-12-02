@@ -1,5 +1,5 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=5';
-import { initOfficeUI } from './ui.js?v=5';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=6';
+import { initOfficeUI } from './ui.js?v=6';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');

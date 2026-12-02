@@ -1,6 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=5';
-import { demoStateAt } from './demo-scene.js?v=5';
-import { initOfficeUI } from '../ui.js?v=5';
+import { drawOffice, SCALE } from '../office.js?v=6';
+import { demoStateAt } from './demo-scene.js?v=6';
+import { initOfficeUI } from '../ui.js?v=6';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -46,6 +46,8 @@ function loop(t) {
   lastState.theme = ui.getTheme();
   lastState.preset = ui.getPreset();
   lastState.pet = ui.getPet();
+  // na demo a festinha de pizza vem mais cedo e volta sempre (no uso real é surpresa)
+  lastState.party = (t % 90000) >= 25000 && (t % 90000) < 70000 ? { type: 'pizza' } : null;
   drawOffice(ctx, lastState, t);
   requestAnimationFrame(loop);
 }

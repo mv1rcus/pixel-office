@@ -667,13 +667,19 @@ function deskSeat(laidOut, a) {
   return { x: d.x * TILE + 8 - 12, y: d.y * TILE + 14, mode: 'seat', desk: d };
 }
 
-function computeLeisure(a, laidOut, t, idleDelay, snap = false) {
+function computeLeisure(a, laidOut, t, idleDelay, snap = false, party = null) {
   let L = leisure.get(a.id);
   if (!L) { L = { pos: null, target: null, since: 0, idleSince: null, phase: 'desk' }; leisure.set(a.id, L); }
 
   const games = laidOut.find(r => r.kind === 'games');
   let target;
-  if (a.status === 'idle' && games) {
+  if (party && party.type === 'pizza' && a.status !== 'walk' && !WORKING_STATES.has(a.status)) {
+    // festinha de pizza: quem está de bobeira vai comer (em vez de jogar)
+    const slots = pizzaSlots();
+    const s = slots[hash(a.id) % slots.length];
+    L.idleSince = null;
+    target = { x: s.x + (hash(a.id) % 5), y: s.y, mode: 'play', activity: 'pizza' };
+  } else if (a.status === 'idle' && games) {
     if (L.idleSince == null) L.idleSince = t;
     if (t - L.idleSince > idleDelay) {
       const spots = funSpots(games);
@@ -943,10 +949,11 @@ export function agentPositions(state, t) {
   const agents = state.agents || state || [];
   const laidOut = layoutRooms(state.rooms);
   const idleDelay = state.leisureMs ?? IDLE_DELAY_MS;
+  const party = currentParty(state, t);
   const out = new Map();
   for (const a of agents) {
     if (a.status === 'walk') continue;
-    const L = computeLeisure(a, laidOut, t, idleDelay);
+    const L = computeLeisure(a, laidOut, t, idleDelay, false, party);
     out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
   }
   for (const id of [...leisure.keys()]) if (!agents.find(a => a.id === id)) leisure.delete(id);
@@ -962,6 +969,74 @@ export function agentPositions(state, t) {
     out.set(a.id, { x: pos.x, y: pos.y, phase: 'walkin', desk, agent: a });
   }
   return out;
+}
+
+// ---- festinhas: pizza e comemoração ------------------------------------------
+// Pizza: de tempos em tempos chega uma entrega e quem está de bobeira vai comer.
+// state.party: {type:'pizza'} força a festa (demo/testes).
+let partyState = { type: null, until: 0, next: 6 * 60000 + (hash('pizza') % (6 * 60000)) };
+function currentParty(state, t) {
+  if (state.party && state.party.type) return state.party;
+  if (partyState.type && t > partyState.until) {
+    partyState.type = null;
+    partyState.next = t + (18 + (hash('pz' + Math.floor(t / 60000)) % 18)) * 60000; // daqui a 18-36min
+  }
+  if (!partyState.type && t > partyState.next) {
+    partyState.type = 'pizza';
+    partyState.until = t + 3 * 60000;
+  }
+  return partyState.type ? partyState : null;
+}
+const PIZZA_SPOT = { x: 11 * TILE, y: 12.2 * TILE }; // mesinha no corredor de baixo
+function pizzaSlots() {
+  const { x, y } = PIZZA_SPOT;
+  return [
+    { x: x - 26, y: y - 2 }, { x: x + 52, y: y - 2 }, { x: x - 14, y: y + 3 },
+    { x: x + 40, y: y + 3 }, { x: x - 38, y: y + 1 }, { x: x + 64, y: y + 1 },
+  ];
+}
+function drawParty(ctx, t) {
+  const { x, y } = PIZZA_SPOT;
+  // mesinha
+  ctx.fillStyle = '#7a5a34'; ctx.fillRect(x - 8, y + 14, 4, 10); ctx.fillRect(x + 42, y + 14, 4, 10);
+  rrect(ctx, x - 12, y + 8, 62, 8, 2, '#8a6a40');
+  // caixas empilhadas
+  ctx.fillStyle = '#d9b98a'; ctx.fillRect(x - 8, y - 2, 22, 5);
+  ctx.fillStyle = '#caa874'; ctx.fillRect(x - 7, y - 6, 20, 4);
+  ctx.fillStyle = '#d9b98a'; ctx.fillRect(x + 28, y, 22, 5);
+  // caixa aberta com pizza
+  ctx.fillStyle = '#e8cf9e'; ctx.fillRect(x + 3, y + 2, 24, 6);
+  ctx.fillStyle = '#e0a100'; ctx.fillRect(x + 6, y + 3, 18, 4); // queijo
+  ctx.fillStyle = '#b23a48'; // pepperoni
+  ctx.fillRect(x + 8, y + 4, 2, 2); ctx.fillRect(x + 14, y + 3, 2, 2); ctx.fillRect(x + 19, y + 4, 2, 2);
+  // vapor quentinho
+  if (Math.floor(t / 400) % 2 === 0) {
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(x + 10, y - 2, 1, 2); ctx.fillRect(x + 18, y - 3, 1, 2);
+  }
+}
+
+// comemoração: chuva de confete quando um agente entrega uma tarefa (done)
+const lastStatus = new Map();
+const celebrating = new Map(); // id -> until
+function trackCelebrations(agents, t) {
+  for (const a of agents) {
+    const prev = lastStatus.get(a.id);
+    if (a.status === 'done' && prev !== 'done') celebrating.set(a.id, t + 20000);
+    lastStatus.set(a.id, a.status);
+  }
+  for (const [id, until] of celebrating) if (t > until) celebrating.delete(id);
+}
+const CONFETTI = ['#ff4081', '#ffd54f', '#80d8ff', '#7cfc00', '#c96f2b', '#b388ff'];
+function drawCelebration(ctx, P, t, id) {
+  const h = hash('cf' + id);
+  for (let i = 0; i < 14; i++) {
+    const fx = P.x - 12 + ((h + i * 37) % 48);
+    const fy = P.y - 40 + ((Math.floor(t / 6) + i * 53 + h) % 90);
+    if (fy > P.y + 26) continue;
+    ctx.fillStyle = CONFETTI[(h + i) % CONFETTI.length];
+    ctx.fillRect(Math.round(fx), Math.round(fy), i % 2 ? 2 : 1, 2);
+  }
 }
 
 // ---- day/night --------------------------------------------------------------
@@ -1183,6 +1258,10 @@ export function drawOffice(ctx, state, t) {
     drawDesk(ctx, d.x, d.y, !!occupant, occupant ? occupant.status : 'idle');
   }
 
+  // festinha de pizza: mesinha no corredor (quem está de bobeira já veio comer)
+  const party = currentParty(state, t);
+  if (party && party.type === 'pizza') drawParty(ctx, t);
+
   for (const a of agents) {
     const P = positions.get(a.id);
     if (!P || P.phase !== 'seat') continue;
@@ -1215,8 +1294,17 @@ export function drawOffice(ctx, state, t) {
   for (const a of agents) {
     const P = positions.get(a.id);
     if (!P) continue;
-    const say = agentBubble(a, t);
+    let say = agentBubble(a, t);
+    if (!say && P.activity === 'pizza' && hash(a.id + Math.floor(t / 3000)) % 3 === 0) say = '🍕';
     if (say) drawSayBubble(ctx, P.x + 12, P.y - 6, say);
+  }
+
+  // confete pra quem acabou de entregar uma tarefa
+  trackCelebrations(agents, t);
+  for (const a of agents) {
+    if (!celebrating.has(a.id)) continue;
+    const P = positions.get(a.id);
+    if (P) drawCelebration(ctx, P, t, a.id);
   }
 
   // decoração sazonal (automática pela data, ou escolhida na página)

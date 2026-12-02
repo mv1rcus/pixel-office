@@ -1,7 +1,7 @@
 // ui.js — UI compartilhada da página (uso real e demo):
 // tocar no boneco (o que ele faz agora), placar do dia, aviso de aprovação,
 // dia/noite e editor de visual por agente. Zero dependências.
-import { TILE, COLS, ROWS, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES } from './office.js?v=5';
+import { TILE, COLS, ROWS, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES } from './office.js?v=6';
 
 const STATUS_PT = {
   typing: 'escrevendo código', working: 'trabalhando', running: 'rodando comando',
@@ -54,6 +54,7 @@ export function initOfficeUI(opts) {
   };
   const scoreBtn = mkBtn('🏆', 'placar do dia: trabalho x diversão');
   const bellBtn = mkBtn('🔕', 'aviso quando um agente pedir aprovação');
+  const soundBtn = mkBtn('🔇', 'sons do escritório: teclado, sinuca e sininho de tarefa pronta');
   const dayBtn = mkBtn('🌓', 'dia/noite: toque pra alternar automático/dia/noite');
   const themeBtn = mkBtn('🎀', 'tema sazonal do escritório');
   const presetBtn = mkBtn('🏢', 'estilo do escritório');
@@ -441,6 +442,59 @@ export function initOfficeUI(opts) {
     }
   };
   renderBell();
+
+  // ---- sons do escritório (opcionais, desligados por padrão) ---------------------
+  let soundOn = localStorage.getItem('po_sound') === '1';
+  function renderSoundBtn() { soundBtn.textContent = soundOn ? '🔊' : '🔇'; soundBtn.classList.toggle('on', soundOn); }
+  function tone(f0, f1, dur, type = 'square', vol = 0.05, when = 0) {
+    if (!audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime + when;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch {}
+  }
+  function clack() { tone(1500 + Math.random() * 900, 900, 0.03, 'square', 0.02); } // teclado
+  function poolToc() { tone(1200, 300, 0.05, 'triangle', 0.06); }                   // bolinha de sinuca
+  function doneChime() { tone(784, 784, 0.14, 'sine', 0.07); tone(1175, 1175, 0.22, 'sine', 0.07, 0.13); } // sininho
+  let lastClack = 0, lastToc = 0;
+  const prevDoneSound = new Set();
+  function seedDoneSound() {
+    prevDoneSound.clear();
+    for (const a of (getState().agents || [])) if (a.status === 'done') prevDoneSound.add(a.id);
+  }
+  function tickSound() {
+    if (!soundOn || !audioCtx) return;
+    const st = getState();
+    const agents = st.agents || [];
+    const t = now();
+    if (agents.some(a => a.status === 'typing') && t - lastClack > 240 + Math.random() * 320) { lastClack = t; clack(); }
+    const pos = agentPositions(st, t);
+    if ([...pos.values()].some(P => P.activity === 'pool') && t - lastToc > 2600 + Math.random() * 3200) { lastToc = t; poolToc(); }
+    for (const a of agents) if (a.status === 'done' && !prevDoneSound.has(a.id)) doneChime();
+    prevDoneSound.clear();
+    for (const a of agents) if (a.status === 'done') prevDoneSound.add(a.id);
+  }
+  soundBtn.onclick = async () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem('po_sound', soundOn ? '1' : '0'); } catch {}
+    renderSoundBtn();
+    if (soundOn) {
+      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+      if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
+      seedDoneSound();
+      doneChime(); // confirma que ligou
+      showToast('Sons ligados: teclado, sinuca e sininho de tarefa pronta.', 1800);
+    }
+  };
+  setInterval(tickSound, 260);
+  renderSoundBtn();
 
   // ---- dia/noite ---------------------------------------------------------------
   const DAY_MODES = ['auto', 'dia', 'noite'];
