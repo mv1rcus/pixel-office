@@ -1,7 +1,7 @@
 // ui.js — UI compartilhada da página (uso real e demo):
 // tocar no boneco (o que ele faz agora), placar do dia, aviso de aprovação,
 // dia/noite e editor de visual por agente. Zero dependências.
-import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=7';
+import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=8';
 
 const STATUS_PT = {
   typing: 'escrevendo código', working: 'trabalhando', running: 'rodando comando',

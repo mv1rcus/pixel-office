@@ -660,6 +660,10 @@ function walkPathPos(pts, prog) {
 export const WORKING_STATES = new Set(['typing', 'reading', 'running', 'working', 'waiting', 'error']);
 const IDLE_DELAY_MS = 5000;   // how long idle before heading to the games room
 const WALK_MS = 900;
+const WALK_SPEED = 0.11;      // px/ms (~110 px/s): passo de gente, não disparada
+const WALK_STRIDE = 13;       // px por meio-passo: cadência das pernas e do balanço
+// suaviza o progresso da caminhada: acelera no começo e desacelera no fim
+function easeWalk(p) { return p * p * (3 - 2 * p); }
 const leisure = new Map();    // id -> {pos:{x,y}, target:{x,y,mode,activity}, since, idleSince, phase}
 
 function deskSeat(laidOut, a) {
@@ -698,14 +702,17 @@ function computeLeisure(a, laidOut, t, idleDelay, snap = false, party = null) {
   if (!L.target || L.target.x !== target.x || L.target.y !== target.y || L.target.mode !== target.mode) {
     const roomB = target.mode === 'play' ? games : (laidOut.find(r => r.id === a.room) || laidOut[0]);
     L.path = routePath(laidOut, { ...L.pos }, { x: target.x, y: target.y }, roomB);
-    L.dur = Math.max(500, Math.min(4000, pathLen(L.path) / 0.5));
+    L.len = pathLen(L.path);
+    L.dur = Math.max(900, Math.min(12000, L.len / WALK_SPEED));
     L.target = target;
     L.since = snap ? t - L.dur * 2 : t;
   } else if (snap) {
     L.since = t - L.dur * 2;
   }
   const prog = snap ? 1 : Math.min(1, (t - L.since) / (L.dur || WALK_MS));
-  L.pos = L.path ? walkPathPos(L.path, prog) : { x: target.x, y: target.y };
+  const eased = easeWalk(prog);
+  L.pos = L.path ? walkPathPos(L.path, eased) : { x: target.x, y: target.y };
+  L.walkDist = L.path ? eased * (L.len || 0) : 0;
   L.phase = prog < 1 ? 'walk' : target.mode;
   return L;
 }
@@ -954,7 +961,7 @@ export function agentPositions(state, t) {
   for (const a of agents) {
     if (a.status === 'walk') continue;
     const L = computeLeisure(a, laidOut, t, idleDelay, false, party);
-    out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
+    out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, walkDist: L.walkDist || 0, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
   }
   for (const id of [...leisure.keys()]) if (!agents.find(a => a.id === id)) leisure.delete(id);
   for (const a of agents) {
@@ -964,9 +971,12 @@ export function agentPositions(state, t) {
     const tx = desk.x * TILE + 8 - 12, ty = desk.y * TILE + 14;
     const roomB = laidOut.find(r => r.id === a.room) || laidOut[0];
     const path = routePath(laidOut, { x: sx, y: sy }, { x: tx, y: ty }, roomB);
-    const prog = Math.min(1, ((t - (a.walkStart || t)) / 1800));
-    const pos = walkPathPos(path, prog);
-    out.set(a.id, { x: pos.x, y: pos.y, phase: 'walkin', desk, agent: a });
+    const len = pathLen(path);
+    const dur = Math.max(1500, len / WALK_SPEED);
+    const prog = Math.min(1, ((t - (a.walkStart || t)) / dur));
+    const eased = easeWalk(prog);
+    const pos = walkPathPos(path, eased);
+    out.set(a.id, { x: pos.x, y: pos.y, phase: 'walkin', walkDist: eased * len, desk, agent: a });
   }
   return out;
 }
@@ -1246,7 +1256,11 @@ export function drawOffice(ctx, state, t) {
       const armsBusy = act === 'arcade' || act === 'foosball' || act === 'tv';
       drawStanding(ctx, Math.round(P.x), Math.round(P.y) + bob, pal, { frame, status: armsBusy ? 'typing' : 'idle' });
     } else {
-      drawStanding(ctx, Math.round(P.x), Math.round(P.y), pal, { status: 'walk', walkFrame: Math.floor(t / 120) });
+      // pernas e balanço vertical atrelados à distância andada (não ao relógio):
+      // o passo acompanha a velocidade, inclusive na aceleração/desaceleração
+      const dist = P.walkDist || 0;
+      const bob = Math.floor(dist / (WALK_STRIDE / 2)) % 2 ? -1 : 0;
+      drawStanding(ctx, Math.round(P.x), Math.round(P.y) + bob, pal, { status: 'walk', walkFrame: Math.floor(dist / WALK_STRIDE) });
     }
   }
 
