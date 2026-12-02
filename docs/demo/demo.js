@@ -1,5 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=3';
-import { demoStateAt } from './demo-scene.js?v=3';
+import { drawOffice, SCALE } from '../office.js?v=4';
+import { demoStateAt } from './demo-scene.js?v=4';
+import { initOfficeUI } from '../ui.js?v=4';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -8,9 +9,10 @@ ctx.imageSmoothingEnabled = false;
 // Tamanho calculado em JS (não depende de min()/dvh/aspect-ratio do CSS):
 // o escritório ocupa a maior área que cabe na largura E na altura visíveis.
 function fit() {
+  const tv = document.body.classList.contains('po-tv');
   const header = document.querySelector('header');
   const leg = document.querySelector('.leg');
-  const chrome = (header ? header.offsetHeight : 0) + (leg ? leg.offsetHeight : 0) + 8;
+  const chrome = tv ? 0 : (header ? header.offsetHeight : 0) + (leg ? leg.offsetHeight : 0) + 8;
   const vv = window.visualViewport;
   const availW = Math.min(vv ? vv.width : window.innerWidth, 1152);
   const availH = Math.max(140, (vv ? vv.height : window.innerHeight) - chrome);
@@ -23,12 +25,26 @@ function fit() {
 window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', fit);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+const ui = initOfficeUI({
+  canvas,
+  getState: () => lastState,
+  now: () => performance.now(),
+  // dia completo em 4 min na demo, começando de manhã (dá pra ver o ciclo inteiro)
+  dayPhaseBase: () => (0.35 + performance.now() / 240000) % 1,
+  refit: fit,
+});
 fit();
 
+let lastState = { agents: [] };
+window.__po = { ui, state: () => lastState }; // gancho de teste/depuração
 function loop(t) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
-  drawOffice(ctx, demoStateAt(t), t);
+  lastState = demoStateAt(t);
+  lastState.dayPhase = ui.getDayPhase();
+  lastState.theme = ui.getTheme();
+  drawOffice(ctx, lastState, t);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

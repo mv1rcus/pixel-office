@@ -13,6 +13,16 @@ Cada agente senta na sua mesa e trabalha de verdade: **digita** quando está esc
 
 Quando fica **ocioso**, o boneco levanta da mesa e vai se divertir na **sala de jogos** (sinuca, pebolim, fliperama, videogame, ping-pong, sofá) — e volta pro lugar quando o trabalho retoma. Agentes também podem **conversar por balões de fala** (evento `say`).
 
+E mais:
+
+- **Toque num boneco** pra ver o que ele está fazendo agora: ferramenta, arquivo e há quanto tempo.
+- **Placar do dia** 🏆: quanto tempo cada agente trabalhou x jogou.
+- **Aviso de aprovação** 🔔: som, título piscando e notificação quando um agente levanta o `!`.
+- **Dia e noite** 🌓: o escritório segue o relógio — de noite as luzes acendem, os monitores brilham e o neon fica mais forte.
+- **Temas sazonais** 🎀: Natal, Ano Novo, Carnaval, Páscoa, Festa Junina e Halloween, trocando sozinho pela data (ou escolha manualmente).
+- **Modo TV** 📺: tela cheia só com o escritório.
+- **Visual personalizado** 🎨: mude cabelo, roupa, boné e acessório de cada agente pela página.
+
 O escritório é dividido em **salas configuráveis** (ex.: Código, Design, Jogos) — cada agente senta na sala dele. A aparência dos bonecos é gerada do id do agente: tons de pele, 5 cabelos, cores de roupa e acessórios (boné, fone, óculos), tudo procedural. A decoração é sua: **catálogo de 19 objetos** e modo edição com arrastar-e-soltar, direto do celular.
 
 Inspirado no [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) (MIT), mas feito do zero para ser **multi-IA desde o primeiro dia** e com **arte 100% procedural** (nenhum asset copiado, zero problema de licença).
@@ -36,6 +46,16 @@ No seu fork: Settings → Pages → *Deploy from a branch* → pasta **`/docs`**
 | Chat web (ChatGPT/Grok/Gemini site) | não expõe eventos de agente | ❌ sem suporte |
 
 Adicionar uma nova IA = ensinar o hook dela a mandar um POST. Ver [Formato do evento](#formato-do-evento).
+
+## Instalação rápida (hooks configurados sozinhos)
+
+```bash
+npx github:mv1rcus/pixel-office
+```
+
+O comando pergunta a URL do servidor e o token e **grava os hooks nas configs das IAs que você tiver** (Claude Code, Gemini CLI, Codex, Cursor), sem apagar nada do que já existe. Rodar de novo só atualiza as entradas do pixel-office. Também funciona não-interativo: `npx github:mv1rcus/pixel-office --url http://SEU_SERVIDOR:8787 --token SEU_TOKEN --all --yes`.
+
+Prefere configurar na mão? Ver [Ligando cada IA](#ligando-cada-ia).
 
 ## Salas
 
@@ -130,12 +150,14 @@ Os CLIs rodam no **GitHub Codespaces** (grátis, no navegador) ou em **Cursor Cl
 
 ```
 server/index.js        servidor HTTP + SSE + estado dos agentes
+bin/init.js            instalador: configura os hooks das IAs sozinho (npx github:mv1rcus/pixel-office)
 docs/                  página web (também é o site do GitHub Pages)
 docs/office.js         desenho do escritório e dos personagens (puro, testável)
+docs/ui.js             popover, placar, avisos, dia/noite, temas, modo TV, editor de visual
 docs/app.js            ligação navegador: SSE -> canvas
-docs/index.html        página mobile-first
+docs/index.html        página mobile-first (instalável como app/PWA)
 docs/demo/             demo estática com agentes simulados (a fonte do GIF acima)
-docs/assets/           GIF e imagem do README
+docs/assets/           GIF, imagem do README e ícones do app
 hooks/hook.js          hook universal: node hook.js <provider> <evento>
 hooks/examples/        configs prontas para cada CLI + exemplos de balão (say)
 rooms.json.example     exemplo de configuração de salas
@@ -143,17 +165,22 @@ test/render.js         renderiza o escritório headless (npm run render-test)
 test/gif.js            gera o GIF animado do README (node test/gif.js)
 ```
 
+## Aviso de aprovação no celular
+
+Botão 🔔 na página: quando um agente levanta o `!`, o escritório **toca um som**, **pisca o título da aba** e manda **notificação do sistema** quando o navegador permite. Limite real no iPhone: notificação de sistema web só funciona se você **adicionar o app à tela de início** (Safari → compartilhar → adicionar à tela de início) e permitir notificações; com a página aberta em qualquer navegador, o som e o título piscando já funcionam. Com o app completamente fechado não existe push sem servidor APNs (fora do escopo gratuito).
+
 ## Formato do evento
 
 POST `/api/events` com `Authorization: Bearer TOKEN`:
 
 ```json
-{ "provider": "nome-da-ia", "sessionId": "id", "kind": "toolStart", "tool": "Write", "category": "write", "room": "codigo" }
+{ "provider": "nome-da-ia", "sessionId": "id", "kind": "toolStart", "tool": "Write", "category": "write", "room": "codigo", "file": "src/auth.js" }
 ```
 
 `kind`: `sessionStart` · `toolStart` · `toolEnd` · `turnEnd` · `permissionRequest` · `sessionEnd` · `subagentStart` · `subagentEnd` · `progress` · `error` · `say`
 `category`: `read` (lendo) · `run` (rodando comando) · `write` (digitando)
 `message`: texto do balão (só no `say`, até 120 caracteres)
+`file`: arquivo alvo da ferramenta (opcional; aparece no toque do boneco)
 
 ## Roadmap
 
@@ -162,7 +189,19 @@ POST `/api/events` com `Authorization: Bearer TOKEN`:
 - [x] catálogo de objetos pra decorar (19 itens) com modo edição touch
 - [x] balões de fala (evento `say`, com palavras reais no Claude e no Codex)
 - [x] demo estática pro GitHub Pages
-- [ ] personalizar personagens manualmente (hoje são gerados do id)
+- [x] personalizar personagens pela página (cabelo, roupa, boné...)
+- [x] tocar no boneco pra ver ferramenta/arquivo/tempo atual
+- [x] placar do dia (trabalho x diversão por agente)
+- [x] aviso de aprovação no celular (som + título + notificação)
+- [x] ciclo dia/noite com luzes e neon
+- [x] temas sazonais automáticos (Natal, Ano Novo, Carnaval, Páscoa, Junina, Halloween)
+- [x] modo TV (tela cheia)
+- [x] instalador que configura os hooks sozinho (`npx github:mv1rcus/pixel-office`)
+- [ ] temas prontos de escritório (startup, hacker neon, cafeteria, espaço)
+- [ ] pets passeando e dormindo pelo escritório
+- [ ] eventos divertidos (pizza, comemoração de tarefa grande)
+- [ ] botão compartilhar (imagem/vídeo curto do escritório)
+- [ ] mais IAs de código (só as com hook real)
 - [ ] criar agente pela página (lançar sessão num diretório)
 - [ ] histórico de sessões e retomada
 - [ ] deploy 1-clique (Render/Fly/Cloudflare)

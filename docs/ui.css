@@ -1,0 +1,64 @@
+/* ui.css — visual do módulo ui.js (popover do agente, placar, editor de visual, avisos) */
+#ui-actions { display: flex; gap: 6px; align-items: center; }
+#ui-actions button {
+  background: #23283a; color: #cfd8ff; border: 1px solid #3a4160;
+  font-family: monospace; font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer;
+}
+#ui-actions button.on { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+
+.po-sheet {
+  position: fixed; inset: auto 0 0 0; z-index: 20;
+  background: #1c2030; border-top: 1px solid #3a4160; color: #e8e8e8;
+  font-family: monospace; padding: 14px; display: none;
+  max-height: 70vh; overflow-y: auto; box-sizing: border-box;
+}
+.po-sheet.open { display: block; }
+.po-sheet h2 { font-size: 13px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+.po-sheet h2 .po-x { background: none; border: none; color: #9aa3c0; font-size: 16px; cursor: pointer; padding: 2px 6px; }
+.po-sheet .po-row { font-size: 12px; margin: 4px 0; color: #cfd8ff; }
+.po-sheet .po-row b { color: #e8e8e8; }
+.po-sheet .po-actions { display: flex; gap: 8px; margin-top: 12px; }
+.po-sheet button.po-act {
+  flex: 1; background: #2e8b57; color: #fff; border: none; font-family: monospace;
+  font-size: 13px; padding: 10px; border-radius: 4px; cursor: pointer;
+}
+.po-sheet button.po-act.secondary { background: #23283a; border: 1px solid #3a4160; color: #cfd8ff; }
+
+/* placar */
+.po-score-row { margin: 10px 0; font-size: 12px; }
+.po-score-row .nm { display: flex; justify-content: space-between; margin-bottom: 3px; }
+.po-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: #14161c; }
+.po-bar .w { background: #2e8b57; }
+.po-bar .p { background: #7d4aa8; }
+.po-score-row .tm { display: flex; justify-content: space-between; font-size: 10px; color: #9aa3c0; margin-top: 2px; }
+.po-empty { font-size: 12px; color: #888; padding: 8px 0; }
+
+/* editor de visual */
+.po-look-group { margin: 10px 0; }
+.po-look-group .lbl { font-size: 11px; color: #9aa3c0; margin-bottom: 5px; }
+.po-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.po-swatches button {
+  width: 30px; height: 30px; border-radius: 4px; border: 2px solid #3a4160;
+  cursor: pointer; padding: 0; box-sizing: border-box;
+}
+.po-swatches button.sel { border-color: #ffd54f; }
+.po-swatches button.txt { width: auto; height: auto; padding: 6px 10px; background: #23283a; color: #cfd8ff; font-family: monospace; font-size: 11px; }
+.po-swatches button.txt.sel { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+
+/* modo TV: esconde todo o chrome e deixa só o escritório */
+body.po-tv header, body.po-tv #hint, body.po-tv p.sub, body.po-tv p.leg, body.po-tv .po-sheet { display: none !important; }
+body.po-tv { justify-content: center !important; }
+#po-tv-exit {
+  position: fixed; top: 8px; right: 8px; z-index: 40; display: none;
+  background: rgba(35,40,58,.85); color: #cfd8ff; border: 1px solid #3a4160;
+  font-family: monospace; font-size: 12px; padding: 6px 10px; border-radius: 4px; cursor: pointer;
+}
+body.po-tv #po-tv-exit { display: block; }
+
+/* toast de aviso */
+#po-toast {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 30;
+  background: #23283a; color: #cfd8ff; border: 1px solid #3a4160; border-radius: 6px;
+  font-family: monospace; font-size: 12px; padding: 8px 14px; display: none; max-width: 92vw; text-align: center;
+}
+#po-toast.show { display: block; }

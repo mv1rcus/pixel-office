@@ -119,8 +119,11 @@ function broadcast() {
 
 const KNOWN = new Set(['sessionStart','toolStart','toolEnd','turnEnd','permissionRequest','sessionEnd','subagentStart','subagentEnd','progress','error','say']);
 
+// atualiza status marcando desde quando ele vale (a página mostra "há Xmin")
+function setStatus(a, s) { if (a.status !== s) { a.status = s; a.statusSince = Date.now(); } }
+
 function applyEvent(ev) {
-  const { provider = 'unknown', sessionId, kind, tool = '', category = '', label = '', room = '' } = ev;
+  const { provider = 'unknown', sessionId, kind, tool = '', category = '', label = '', room = '', file = '' } = ev;
   if (!sessionId || !KNOWN.has(kind)) return false;
   const id = `${provider}:${sessionId}`;
   let a = agents.get(id);
@@ -128,10 +131,10 @@ function applyEvent(ev) {
     if (!a) {
       const reqRoom = rooms.find(r => r.id === room);
       const r = reqRoom && reqRoom.kind !== 'games' ? room : (rooms.find(r => r.kind !== 'games') || rooms[0]).id;
-      a = { id, provider, label: label || shortId(sessionId), status: 'walk', tool: '', room: r, desk: nextDesk(r), born: Date.now(), lastEvent: Date.now(), doneUntil: 0 };
+      a = { id, provider, label: label || shortId(sessionId), status: 'walk', statusSince: Date.now(), tool: '', file: '', room: r, desk: nextDesk(r), born: Date.now(), lastEvent: Date.now(), doneUntil: 0 };
       agents.set(id, a);
     }
-    a.status = 'walk';
+    setStatus(a, 'walk');
   } else if (kind === 'sessionEnd' || kind === 'subagentEnd') {
     agents.delete(id);
   } else {
@@ -139,17 +142,18 @@ function applyEvent(ev) {
     a.lastEvent = Date.now();
     if (kind === 'toolStart') {
       a.tool = tool;
-      a.status = category === 'read' ? 'reading' : category === 'run' ? 'running' : 'typing';
+      if (file) a.file = String(file).slice(0, 80);
+      setStatus(a, category === 'read' ? 'reading' : category === 'run' ? 'running' : 'typing');
     } else if (kind === 'toolEnd') {
-      a.status = 'typing';
+      setStatus(a, 'typing');
     } else if (kind === 'permissionRequest') {
-      a.status = 'waiting'; a.tool = tool;
+      setStatus(a, 'waiting'); a.tool = tool;
     } else if (kind === 'turnEnd') {
-      a.status = 'done'; a.doneUntil = Date.now() + 4000;
+      setStatus(a, 'done'); a.doneUntil = Date.now() + 4000;
     } else if (kind === 'progress') {
-      a.status = 'working'; a.tool = tool || a.tool;
+      setStatus(a, 'working'); a.tool = tool || a.tool;
     } else if (kind === 'error') {
-      a.status = 'error';
+      setStatus(a, 'error');
     } else if (kind === 'say') {
       const msg = String(ev.message || '').replace(/\s+/g, ' ').trim().slice(0, 120);
       if (!msg) return false;
@@ -166,7 +170,7 @@ setInterval(() => {
   const now = Date.now();
   let changed = false;
   for (const [id, a] of agents) {
-    if (a.status === 'done' && now > a.doneUntil) { a.status = 'idle'; changed = true; }
+    if (a.status === 'done' && now > a.doneUntil) { setStatus(a, 'idle'); changed = true; }
     if (a.sayUntil && now > a.sayUntil) { delete a.say; delete a.sayUntil; changed = true; }
     if (now - a.lastEvent > IDLE_TIMEOUT_MS && a.status !== 'walk') { agents.delete(id); changed = true; }
   }

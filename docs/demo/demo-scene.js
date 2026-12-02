@@ -50,36 +50,36 @@ export const DEMO_OBJECTS = [
 ];
 
 // Elenco: cada agente tem um roteiro em loop. status 'gone' = fora do escritório.
-const S = (status, ms, tool = '', say = '') => ({ status, ms, tool, say });
+const S = (status, ms, tool = '', say = '', file = '') => ({ status, ms, tool, say, file });
 export const DEMO_AGENTS = [
   {
     id: 'claude:a1b2c3', provider: 'claude', label: 'claude', room: 'codigo', desk: 0, offset: 0,
     script: [
-      S('typing', 6000, 'Write'), S('reading', 3500, 'Read'),
+      S('typing', 6000, 'Write', '', 'src/auth.js'), S('reading', 3500, 'Read', '', 'README.md'),
       S('done', 2600, '', 'auth pronta ✅'), S('idle', 9000),
-      S('running', 3000, 'Bash'), S('typing', 3000, 'Write', 'alguém revê o #42?'),
+      S('running', 3000, 'Bash'), S('typing', 3000, 'Write', 'alguém revê o #42?', 'src/auth.js'),
     ],
   },
   {
     id: 'gemini:z9y8x7', provider: 'gemini', label: 'gemini', room: 'codigo', desk: 1, offset: 9000,
     script: [
-      S('reading', 5000, 'read_file'), S('waiting', 4000, 'run_shell'),
-      S('typing', 3500, 'edit'), S('done', 2800, '', 'revisei o #42 👍'),
+      S('reading', 5000, 'read_file', '', 'api.ts'), S('waiting', 4000, 'run_shell'),
+      S('typing', 3500, 'edit', '', 'api.ts'), S('done', 2800, '', 'revisei o #42 👍'),
       S('idle', 9000), S('running', 2600, 'shell'),
     ],
   },
   {
     id: 'codex:q7w8e9', provider: 'codex', label: 'codex', room: 'geral', desk: 0, offset: 4000,
     script: [
-      S('running', 5000, 'Bash'), S('typing', 4200, 'apply_patch'),
+      S('running', 5000, 'Bash'), S('typing', 4200, 'apply_patch', '', 'server.js'),
       S('done', 3000, '', 'deploy no ar 🚀'), S('idle', 9500), S('reading', 3200, 'grep'),
     ],
   },
   {
     id: 'cursor:m3n4b5', provider: 'cursor', label: 'cursor', room: 'geral', desk: 1, offset: 12000,
     script: [
-      S('typing', 5200, 'composer'), S('waiting', 3600, 'terminal'),
-      S('typing', 3000, 'composer', 'quase lá…'), S('done', 2400), S('idle', 8800),
+      S('typing', 5200, 'composer', '', 'App.tsx'), S('waiting', 3600, 'terminal'),
+      S('typing', 3000, 'composer', 'quase lá…', 'App.tsx'), S('done', 2400), S('idle', 8800),
     ],
   },
   {
@@ -108,7 +108,8 @@ export function demoStateAt(t) {
     for (const p of a.script) {
       if (tt < p.ms) {
         if (p.status !== 'gone') {
-          const ag = { id: a.id, provider: a.provider, label: a.label, status: p.status, tool: p.tool, room: a.room, desk: a.desk };
+          const ag = { id: a.id, provider: a.provider, label: a.label, status: p.status, tool: p.tool, room: a.room, desk: a.desk, statusSince: start };
+          if (p.file) ag.file = p.file;
           if (p.status === 'walk') ag.walkStart = start;
           if (p.say) { ag.say = p.say; ag.sayUntil = start + p.ms; }
           agents.push(ag);

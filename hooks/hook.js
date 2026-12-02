@@ -21,6 +21,9 @@ process.stdin.on('end', async () => {
 
   const sessionId = p.session_id || p.sessionId || p.conversation_id || p.thread_id || 'main';
   const tool = p.tool_name || p.toolName || (p.tool && p.tool.name) || '';
+  // arquivo alvo da ferramenta (quando o CLI informa) — a página mostra no toque do boneco
+  const ti = p.tool_input || p.toolInput || p.input || {};
+  const file = ti.file_path || ti.path || ti.notebook_path || ti.filename || ti.target_file || '';
 
   // event -> normalized kind
   const MAP = {
@@ -40,7 +43,7 @@ process.stdin.on('end', async () => {
 
   const room = p.room || process.env.OFFICE_ROOM || '';
   const message = kind === 'say' ? String(process.env.OFFICE_SAY || p.message || p.text || p['last-assistant-message'] || '').slice(0, 120) : undefined;
-  const body = JSON.stringify({ provider, sessionId: String(sessionId), kind, tool: String(tool), category, label: String(sessionId).slice(0, 8), room, message });
+  const body = JSON.stringify({ provider, sessionId: String(sessionId), kind, tool: String(tool), category, label: String(sessionId).slice(0, 8), room, message, file: String(file) });
   try {
     await fetch(`${OFFICE_URL}/api/events`, {
       method: 'POST',

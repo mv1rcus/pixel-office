@@ -1,10 +1,35 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=3';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=4';
+import { initOfficeUI } from './ui.js?v=4';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
 canvas.width = COLS * TILE * SCALE;
 canvas.height = ROWS * TILE * SCALE;
 ctx.imageSmoothingEnabled = false;
+
+// tamanho visível calculado em JS (robusto no Safari do iPhone); no modo TV ocupa a tela toda
+function fit() {
+  const tv = document.body.classList.contains('po-tv');
+  const header = document.querySelector('header');
+  const hint = document.getElementById('hint');
+  const chrome = tv ? 0 : (header ? header.offsetHeight : 0) + (hint ? hint.offsetHeight : 0) + 8;
+  const vv = window.visualViewport;
+  const availW = Math.min(vv ? vv.width : window.innerWidth, tv ? Infinity : 1152);
+  const availH = Math.max(140, (vv ? vv.height : window.innerHeight) - chrome);
+  const ratio = canvas.width / canvas.height;
+  let w = availW, h = w / ratio;
+  if (h > availH) { h = availH; w = h * ratio; }
+  canvas.style.width = Math.round(w) + 'px';
+  canvas.style.height = Math.round(h) + 'px';
+}
+window.addEventListener('resize', fit);
+window.addEventListener('orientationchange', fit);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+
+// PWA (avisos de aprovação no celular)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 
 const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('po_token') || '';
 if (token) localStorage.setItem('po_token', token);
@@ -207,8 +232,21 @@ function drawEditOverlay() {
   }
 }
 
+const ui = initOfficeUI({
+  canvas,
+  getState: () => state,
+  now: () => performance.now(),
+  editActive: () => editMode,
+  dayPhaseBase: () => { const d = new Date(); return (d.getHours() * 60 + d.getMinutes()) / 1440; },
+  refit: fit,
+});
+window.__po = { ui, state: () => state }; // gancho de teste/depuração
+fit();
+
 function loop(t) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  state.dayPhase = ui.getDayPhase();
+  state.theme = ui.getTheme();
   drawOffice(ctx, state, t);
   drawEditOverlay();
   requestAnimationFrame(loop);

@@ -1,0 +1,412 @@
+// ui.js — UI compartilhada da página (uso real e demo):
+// tocar no boneco (o que ele faz agora), placar do dia, aviso de aprovação,
+// dia/noite e editor de visual por agente. Zero dependências.
+import { TILE, COLS, ROWS, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES } from './office.js?v=4';
+
+const STATUS_PT = {
+  typing: 'escrevendo código', working: 'trabalhando', running: 'rodando comando',
+  reading: 'lendo / pesquisando', waiting: 'esperando sua aprovação',
+  done: 'terminou agora', idle: 'descansando', walk: 'chegando',
+  error: 'deu erro', gone: 'fora do escritório',
+};
+const STYLE_PT = { short: 'curto', long: 'longo', bun: 'coque', curly: 'cacheado', spiky: 'espetado' };
+const ACC_PT = { none: 'nenhum', cap: 'boné', headphones: 'fone', glasses: 'óculos' };
+
+function fmtDur(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}min`;
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`;
+}
+function fmtTotal(sec) {
+  const m = Math.floor(sec / 60);
+  if (m < 60) return `${m}min`;
+  return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+}
+
+export function initOfficeUI(opts) {
+  const { canvas, getState, editActive } = opts;
+  const now = opts.now || (() => performance.now());
+  const dayPhaseBase = opts.dayPhaseBase || (() => 0.4);
+
+  // ---- visual personalizado (por agente, salvo no aparelho) ---------------
+  let looks = {};
+  try { looks = JSON.parse(localStorage.getItem('po_looks') || '{}'); } catch {}
+  setLooks(looks);
+  function saveLooks() {
+    setLooks(looks);
+    try { localStorage.setItem('po_looks', JSON.stringify(looks)); } catch {}
+  }
+
+  // ---- botões no topo -------------------------------------------------------
+  let bar = document.getElementById('ui-actions');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'ui-actions';
+    (document.querySelector('header') || document.body).appendChild(bar);
+  }
+  const mkBtn = (label, title) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label; b.title = title;
+    bar.appendChild(b);
+    return b;
+  };
+  const scoreBtn = mkBtn('🏆', 'placar do dia: trabalho x diversão');
+  const bellBtn = mkBtn('🔕', 'aviso quando um agente pedir aprovação');
+  const dayBtn = mkBtn('🌓', 'dia/noite: toque pra alternar automático/dia/noite');
+  const themeBtn = mkBtn('🎀', 'tema sazonal do escritório');
+  const tvBtn = mkBtn('📺', 'modo TV: tela cheia só com o escritório');
+
+  // ---- tema sazonal -----------------------------------------------------------
+  const THEME_PT = { natal: '🎄 Natal', anonovo: '🎆 Ano Novo', carnaval: '🎊 Carnaval', pascoa: '🐣 Páscoa', junina: '🔥 Festa Junina', halloween: '🎃 Halloween' };
+  const themeSheet = mkSheet('po-theme');
+  let themeMode = localStorage.getItem('po_theme') || 'auto';
+  function getTheme() {
+    if (themeMode === 'auto') return undefined; // office.js decide pela data
+    if (themeMode === 'none') return '';
+    return themeMode;
+  }
+  function renderThemeSheet() {
+    let html = `<h2>tema do escritório <button class="po-x" type="button">✕</button></h2>`;
+    html += `<div class="po-swatches">`;
+    const opt = (v, label) => `<button type="button" class="txt ${themeMode === v ? 'sel' : ''}" data-t="${v}">${label}</button>`;
+    html += opt('auto', '🗓 automático (pela data)');
+    for (const [id, label] of Object.entries(THEME_PT)) html += opt(id, label);
+    html += opt('none', '🚫 sem tema');
+    html += `</div><div class="po-actions"><button type="button" class="po-act" data-act="done">pronto</button></div>`;
+    themeSheet.innerHTML = html;
+    themeSheet.querySelector('.po-x').onclick = () => themeSheet.classList.remove('open');
+    themeSheet.querySelector('[data-act=done]').onclick = () => themeSheet.classList.remove('open');
+    themeSheet.querySelectorAll('[data-t]').forEach(b => {
+      b.onclick = () => {
+        themeMode = b.dataset.t;
+        try { localStorage.setItem('po_theme', themeMode); } catch {}
+        renderThemeSheet();
+      };
+    });
+  }
+  themeBtn.onclick = () => {
+    const open = !themeSheet.classList.contains('open');
+    closeSheets(open ? themeSheet : null);
+    if (open) { renderThemeSheet(); themeSheet.classList.add('open'); }
+  };
+
+  // ---- modo TV (tela cheia só com o escritório) -----------------------------
+  const tvExit = document.createElement('button');
+  tvExit.id = 'po-tv-exit';
+  tvExit.type = 'button';
+  tvExit.textContent = '✕ sair da TV';
+  document.body.appendChild(tvExit);
+  let tvOn = false;
+  function setTv(on) {
+    tvOn = on;
+    document.body.classList.toggle('po-tv', on);
+    tvBtn.classList.toggle('on', on);
+    if (on && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {}); // iPhone: sem fullscreen real, o CSS já basta
+    } else if (!on && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    if (opts.refit) opts.refit();
+  }
+  tvBtn.onclick = () => setTv(!tvOn);
+  tvExit.onclick = () => setTv(false);
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && tvOn) setTv(false);
+  });
+
+  // ---- folhas (sheets) --------------------------------------------------------
+  function mkSheet(id) {
+    const el = document.createElement('div');
+    el.id = id; el.className = 'po-sheet';
+    document.body.appendChild(el);
+    return el;
+  }
+  const card = mkSheet('po-card');
+  const score = mkSheet('po-score');
+  const lookSheet = mkSheet('po-look');
+  const toast = document.createElement('div');
+  toast.id = 'po-toast';
+  document.body.appendChild(toast);
+  let toastTimer = null;
+  function showToast(msg, ms = 4200) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
+  }
+  function closeSheets(except) {
+    for (const s of [card, score, lookSheet]) if (s !== except) s.classList.remove('open');
+  }
+
+  // ---- popover do agente ------------------------------------------------------
+  let cardAgentId = null;
+  function agentById(id) { return (getState().agents || []).find(a => a.id === id); }
+  function renderCard() {
+    const a = cardAgentId && agentById(cardAgentId);
+    if (!a) { card.classList.remove('open'); cardAgentId = null; return; }
+    let elapsed = '';
+    if (a.statusSince) {
+      const base = a.statusSince > 1e12 ? Date.now() : now();
+      elapsed = fmtDur(base - a.statusSince);
+    }
+    const rows = [
+      `<div class="po-row">🤖 <b>${esc(a.label || a.id)}</b> <span style="color:#888">(${'', esc(a.provider || '?')})</span></div>`,
+      `<div class="po-row">agora: <b>${esc(STATUS_PT[a.status] || a.status)}</b>${elapsed ? ` há ${elapsed}` : ''}</div>`,
+    ];
+    if (a.tool) rows.push(`<div class="po-row">ferramenta: <b>${esc(a.tool)}</b></div>`);
+    if (a.file) rows.push(`<div class="po-row">arquivo: <b>${esc(a.file)}</b></div>`);
+    card.innerHTML = `<h2>o que está fazendo <button class="po-x" type="button">✕</button></h2>` + rows.join('') +
+      `<div class="po-actions"><button type="button" class="po-act" data-act="look">🎨 visual</button>` +
+      `<button type="button" class="po-act secondary" data-act="close">fechar</button></div>`;
+    card.querySelector('.po-x').onclick = () => { card.classList.remove('open'); cardAgentId = null; };
+    card.querySelector('[data-act=close]').onclick = () => { card.classList.remove('open'); cardAgentId = null; };
+    card.querySelector('[data-act=look]').onclick = () => openLook(cardAgentId);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (editActive && editActive()) return;
+    const rect = canvas.getBoundingClientRect();
+    const ux = (e.clientX - rect.left) / rect.width * (COLS * TILE);
+    const uy = (e.clientY - rect.top) / rect.height * (ROWS * TILE);
+    const pos = agentPositions(getState(), now());
+    for (const [id, P] of [...pos.entries()].reverse()) {
+      if (ux >= P.x - 4 && ux <= P.x + 28 && uy >= P.y - 6 && uy <= P.y + 30) {
+        cardAgentId = id;
+        closeSheets(card);
+        renderCard();
+        card.classList.add('open');
+        return;
+      }
+    }
+    card.classList.remove('open'); cardAgentId = null;
+  });
+
+  // ---- placar do dia ----------------------------------------------------------
+  const dayKey = `po_score_${new Date().toLocaleDateString('sv')}`;
+  let scoreData = {};
+  try { scoreData = JSON.parse(localStorage.getItem(dayKey) || '{}'); } catch {}
+  function tickScore() {
+    const st = getState();
+    const agents = st.agents || [];
+    if (!agents.length) return;
+    const pos = agentPositions(st, now());
+    for (const a of agents) {
+      const P = pos.get(a.id);
+      const e = scoreData[a.id] || (scoreData[a.id] = { label: a.label || a.id, work: 0, play: 0 });
+      e.label = a.label || a.id;
+      if (P && P.activity) e.play++;
+      else if (WORKING_STATES.has(a.status)) e.work++;
+    }
+    try { localStorage.setItem(dayKey, JSON.stringify(scoreData)); } catch {}
+  }
+  function renderScore() {
+    const entries = Object.entries(scoreData).sort((x, y) => (y[1].work + y[1].play) - (x[1].work + x[1].play));
+    let html = `<h2>placar do dia — trabalho x diversão <button class="po-x" type="button">✕</button></h2>`;
+    if (!entries.length) html += `<div class="po-empty">ainda sem dados hoje — o placar conta sozinho enquanto a página fica aberta.</div>`;
+    const max = Math.max(1, ...entries.map(([, e]) => e.work + e.play));
+    for (const [, e] of entries) {
+      const total = e.work + e.play || 1;
+      html += `<div class="po-score-row"><div class="nm"><b>${esc(e.label)}</b></div>` +
+        `<div class="po-bar"><span class="w" style="width:${(e.work / max) * 100}%"></span><span class="p" style="width:${(e.play / max) * 100}%"></span></div>` +
+        `<div class="tm"><span>💼 ${fmtTotal(e.work)}</span><span>🎮 ${fmtTotal(e.play)}</span></div></div>`;
+    }
+    html += `<div class="po-actions"><button type="button" class="po-act secondary" data-act="close">fechar</button></div>`;
+    score.innerHTML = html;
+    score.querySelector('.po-x').onclick = () => score.classList.remove('open');
+    score.querySelector('[data-act=close]').onclick = () => score.classList.remove('open');
+  }
+  scoreBtn.onclick = () => {
+    const open = !score.classList.contains('open');
+    closeSheets(open ? score : null);
+    if (open) { renderScore(); score.classList.add('open'); }
+  };
+
+  // ---- editor de visual -------------------------------------------------------
+  let lookAgentId = null;
+  function swatchRow(label, colors, cur, pick) {
+    const btns = colors.map(c =>
+      `<button type="button" style="background:${c}" class="${c === cur ? 'sel' : ''}" data-c="${c}"></button>`).join('');
+    return { label, btns, pick };
+  }
+  function textRow(label, options, names, cur) {
+    const btns = options.map(o =>
+      `<button type="button" class="txt ${o === cur ? 'sel' : ''}" data-v="${o}">${names[o] || o}</button>`).join('');
+    return { label, btns };
+  }
+  function openLook(id) {
+    lookAgentId = id;
+    closeSheets(lookSheet);
+    renderLook();
+    lookSheet.classList.add('open');
+  }
+  function currentLook(id) {
+    return { ...(looks[id] || {}) };
+  }
+  function renderLook() {
+    const a = lookAgentId && agentById(lookAgentId);
+    if (!a) { lookSheet.classList.remove('open'); return; }
+    const lk = currentLook(a.id);
+    const pal = basePal(a.id);
+    const O = LOOK_OPTIONS;
+    const groups = [
+      swatchRow('pele', O.SKINS, lk.skin || pal.s, 'skin'),
+      swatchRow('cor do cabelo', O.HAIRC, lk.hair || pal.h, 'hair'),
+      textRow('cabelo', O.STYLES.map(String), STYLE_PT, String(lk.style != null ? O.STYLES[lk.style] : O.STYLES[pal.style])),
+      swatchRow('camisa', O.SHIRTS, lk.shirt || pal.c, 'shirt'),
+      swatchRow('calça', O.PANTS, lk.pants || pal.p, 'pants'),
+      textRow('acessório', O.ACCS, ACC_PT, lk.acc || pal.acc),
+      swatchRow('cor do boné', O.CAPS, lk.cap || pal.cap, 'cap'),
+    ];
+    let html = `<h2>visual de ${esc(a.label || a.id)} <button class="po-x" type="button">✕</button></h2>`;
+    groups.forEach((g, i) => {
+      html += `<div class="po-look-group" data-g="${i}"><div class="lbl">${g.label}</div><div class="po-swatches">${g.btns}</div></div>`;
+    });
+    html += `<div class="po-actions"><button type="button" class="po-act secondary" data-act="reset">voltar ao padrão</button>` +
+      `<button type="button" class="po-act" data-act="done">pronto</button></div>`;
+    lookSheet.innerHTML = html;
+    lookSheet.querySelector('.po-x').onclick = () => lookSheet.classList.remove('open');
+    lookSheet.querySelector('[data-act=done]').onclick = () => lookSheet.classList.remove('open');
+    lookSheet.querySelector('[data-act=reset]').onclick = () => {
+      delete looks[a.id];
+      saveLooks();
+      renderLook();
+    };
+    lookSheet.querySelectorAll('.po-look-group').forEach((gEl) => {
+      const gi = Number(gEl.dataset.g);
+      gEl.querySelectorAll('button').forEach(b => {
+        b.onclick = () => {
+          const e = looks[a.id] || (looks[a.id] = {});
+          if (gi === 2) e.style = LOOK_OPTIONS.STYLES.indexOf(b.dataset.v);           // cabelo estilo
+          else if (gi === 5) e.acc = b.dataset.v;                                      // acessório
+          else e[groups[gi].pick] = b.dataset.c;                                       // cores
+          saveLooks();
+          renderLook();
+        };
+      });
+    });
+  }
+  // paleta base (hash do id, sem override) — mesma conta do characterPalette
+  function basePal(id) {
+    let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const O = LOOK_OPTIONS;
+    return {
+      s: O.SKINS[h % O.SKINS.length],
+      h: O.HAIRC[(h >>> 3) % O.HAIRC.length],
+      c: O.SHIRTS[(h >>> 6) % O.SHIRTS.length],
+      p: O.PANTS[(h >>> 9) % O.PANTS.length],
+      style: (h >>> 12) % 5,
+      acc: (h >>> 15) % 4 === 0 ? 'none' : ['none', 'cap', 'headphones', 'glasses'][(h >>> 15) % 4],
+      cap: O.CAPS[(h >>> 17) % O.CAPS.length],
+    };
+  }
+
+  // ---- aviso de aprovação ------------------------------------------------------
+  let notifyOn = localStorage.getItem('po_notify') === '1';
+  let audioCtx = null;
+  const baseTitle = document.title;
+  let flashTimer = null;
+  const prevWaiting = new Set();
+  function beep() {
+    if (!audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime;
+      for (const [f, dt] of [[880, 0], [1174, 0.16]]) {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.06, t0 + dt);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + dt + 0.14);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0 + dt); o.stop(t0 + dt + 0.15);
+      }
+    } catch {}
+  }
+  function flashTitle(on) {
+    if (on && !flashTimer) {
+      let flip = false;
+      flashTimer = setInterval(() => {
+        document.title = flip ? baseTitle : '🔴 aprovação pendente!';
+        flip = !flip;
+      }, 900);
+    } else if (!on && flashTimer) {
+      clearInterval(flashTimer);
+      flashTimer = null;
+      document.title = baseTitle;
+    }
+  }
+  function tickNotify() {
+    const waiting = (getState().agents || []).filter(a => a.status === 'waiting');
+    const ids = new Set(waiting.map(a => a.id));
+    for (const a of waiting) {
+      if (!prevWaiting.has(a.id)) {
+        if (notifyOn) {
+          beep();
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try { new Notification('pixel office', { body: `${a.label || a.id} precisa da sua aprovação` }); } catch {}
+          }
+        }
+      }
+    }
+    prevWaiting.clear();
+    for (const id of ids) prevWaiting.add(id);
+    flashTitle(ids.size > 0);
+  }
+  function renderBell() {
+    bellBtn.textContent = notifyOn ? '🔔' : '🔕';
+    bellBtn.classList.toggle('on', notifyOn);
+  }
+  bellBtn.onclick = async () => {
+    notifyOn = !notifyOn;
+    try { localStorage.setItem('po_notify', notifyOn ? '1' : '0'); } catch {}
+    renderBell();
+    if (notifyOn) {
+      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+      if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
+      beep();
+      if (!('Notification' in window)) {
+        showToast('Som + título piscando ativados. No iPhone, notificação do sistema só funciona se você adicionar o app à tela de início (compartilhar → adicionar à tela de início) e permitir notificações.');
+      } else if (Notification.permission === 'default') {
+        const p = await Notification.requestPermission().catch(() => 'denied');
+        showToast(p === 'granted' ? 'Avisos ativados: som, título piscando e notificação.' : 'Notificação bloqueada pelo navegador — ficam o som e o título piscando.');
+      } else {
+        showToast(Notification.permission === 'granted' ? 'Avisos ativados: som, título piscando e notificação.' : 'Notificação bloqueada pelo navegador — ficam o som e o título piscando.');
+      }
+    }
+  };
+  renderBell();
+
+  // ---- dia/noite ---------------------------------------------------------------
+  const DAY_MODES = ['auto', 'dia', 'noite'];
+  const DAY_ICONS = { auto: '🌓', dia: '☀️', noite: '🌙' };
+  let dayMode = localStorage.getItem('po_daynight') || 'auto';
+  if (!DAY_MODES.includes(dayMode)) dayMode = 'auto';
+  function renderDayBtn() { dayBtn.textContent = DAY_ICONS[dayMode]; dayBtn.classList.toggle('on', dayMode !== 'auto'); }
+  dayBtn.onclick = () => {
+    dayMode = DAY_MODES[(DAY_MODES.indexOf(dayMode) + 1) % DAY_MODES.length];
+    try { localStorage.setItem('po_daynight', dayMode); } catch {}
+    renderDayBtn();
+    showToast(dayMode === 'auto' ? 'Dia/noite seguindo o relógio.' : dayMode === 'dia' ? 'Sempre dia (prévia).' : 'Sempre noite (prévia).', 1800);
+  };
+  renderDayBtn();
+  function getDayPhase() {
+    if (dayMode === 'dia') return 0.4;
+    if (dayMode === 'noite') return 0.95;
+    return dayPhaseBase();
+  }
+
+  // ---- relógio de 1s -------------------------------------------------------------
+  setInterval(() => {
+    tickScore();
+    tickNotify();
+    if (card.classList.contains('open')) renderCard();
+    if (score.classList.contains('open')) renderScore();
+  }, 1000);
+
+  return {
+    getDayPhase,
+    getTheme,
+    openCard: (id) => { cardAgentId = id; closeSheets(card); renderCard(); card.classList.add('open'); },
+  };
+}

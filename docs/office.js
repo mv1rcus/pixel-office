@@ -69,12 +69,20 @@ function shade(hexColor, f) { // f<1 darkens, f>1 lightens
 }
 
 // Everything derives from the agent id: same agent always looks the same.
+// The page can override the look per agent id (customize UI -> setLooks).
+let LOOKS = {};
+export function setLooks(map) { LOOKS = map || {}; }
+export const LOOK_OPTIONS = {
+  SKINS, HAIRC, SHIRTS, PANTS, CAPS,
+  STYLES: ['short', 'long', 'bun', 'curly', 'spiky'],
+  ACCS: ['none', 'cap', 'headphones', 'glasses'],
+};
 export function characterPalette(id) {
   const n = hash(id);
   const skin = SKINS[n % SKINS.length];
   const hair = HAIRC[(n >>> 3) % HAIRC.length];
   const shirt = SHIRTS[(n >>> 6) % SHIRTS.length];
-  return {
+  const pal = {
     s: skin, a: skin, e: '#222', m: shade(skin, 0.72), o: '#222',
     h: hair, H: shade(hair, 1.35),
     c: shirt, d: shade(shirt, 0.72), w: '#f5f5f5',
@@ -83,6 +91,17 @@ export function characterPalette(id) {
     acc: (n >>> 15) % 4 === 0 ? 'none' : ['none', 'cap', 'headphones', 'glasses'][(n >>> 15) % 4],
     cap: CAPS[(n >>> 17) % CAPS.length],
   };
+  const ov = LOOKS[id];
+  if (ov) {
+    if (ov.skin) { pal.s = pal.a = ov.skin; pal.m = shade(ov.skin, 0.72); }
+    if (ov.hair) { pal.h = ov.hair; pal.H = shade(ov.hair, 1.35); }
+    if (ov.shirt) { pal.c = ov.shirt; pal.d = shade(ov.shirt, 0.72); }
+    if (ov.pants) pal.p = ov.pants;
+    if (ov.style != null) pal.style = ov.style;
+    if (ov.acc) pal.acc = ov.acc;
+    if (ov.cap) pal.cap = ov.cap;
+  }
+  return pal;
 }
 
 // sitting, seen from behind (12 wide). Hair rows vary by style; body is shared.
@@ -212,23 +231,38 @@ function drawFloor(ctx) {
   }
 }
 
-function drawWall(ctx) {
+function drawWall(ctx, night = 0) {
   ctx.fillStyle = '#e8dcc0';
   ctx.fillRect(0, 0, COLS * TILE, TILE * 2);
   ctx.fillStyle = '#c9b892'; // baseboard
   ctx.fillRect(0, TILE * 2 - 3, COLS * TILE, 3);
 
-  // three windows over the desk groups
+  // three windows over the desk groups (sky follows the day/night cycle)
   for (const wx of [2, 10, 18]) {
     const x = wx * TILE, y = 5, w = TILE * 4, h = 22;
     ctx.fillStyle = '#fdfdfd'; // frame
     ctx.fillRect(x - 2, y - 2, w + 4, h + 6);
-    ctx.fillStyle = '#aee3ff'; // sky
+    ctx.fillStyle = mixHex('#aee3ff', '#131c40', night); // sky
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#d8f1ff';
+    ctx.fillStyle = mixHex('#d8f1ff', '#0d1430', night);
     ctx.fillRect(x, y + h - 7, w, 7);
-    ctx.fillStyle = '#fff7c2'; // sun
-    ctx.fillRect(x + 6, y + 3, 5, 5);
+    if (night < 0.5) {
+      ctx.fillStyle = '#fff7c2'; // sun
+      ctx.fillRect(x + 6, y + 3, 5, 5);
+    } else {
+      ctx.fillStyle = '#f4f1d8'; // moon
+      ctx.fillRect(x + w - 13, y + 3, 5, 5);
+      ctx.fillStyle = mixHex('#f4f1d8', '#131c40', 0.45);
+      ctx.fillRect(x + w - 12, y + 4, 2, 2);
+      if (night > 0.2) { // stars
+        ctx.fillStyle = `rgba(255,255,255,${0.85 * night})`;
+        for (let i = 0; i < 4; i++) {
+          const sx = x + 3 + (hash(`st${wx},${i}`) % (w - 8));
+          const sy = y + 2 + (hash(`st2${wx},${i}`) % 9);
+          ctx.fillRect(sx, sy, 1, 1);
+        }
+      }
+    }
     ctx.fillStyle = '#ffffff'; // frame bars
     ctx.fillRect(x + w / 2 - 1, y, 2, h);
     ctx.fillRect(x, y + h / 2 - 1, w, 2);
@@ -566,7 +600,7 @@ function walkPathPos(pts, prog) {
 }
 
 // ---- leisure: idle agents go play in the games room --------------------------
-const WORKING_STATES = new Set(['typing', 'reading', 'running', 'working', 'waiting', 'error']);
+export const WORKING_STATES = new Set(['typing', 'reading', 'running', 'working', 'waiting', 'error']);
 const IDLE_DELAY_MS = 5000;   // how long idle before heading to the games room
 const WALK_MS = 900;
 const leisure = new Map();    // id -> {pos:{x,y}, target:{x,y,mode,activity}, since, idleSince, phase}
@@ -658,13 +692,269 @@ function agentBubble(a, t) {
   return a.say && (a.sayUntil == null || t < a.sayUntil) ? a.say : null;
 }
 
+// ---- temas sazonais ---------------------------------------------------------
+// state.theme: id do tema, '' = sem tema, undefined = automático pela data.
+export const THEMES = ['natal', 'anonovo', 'carnaval', 'pascoa', 'junina', 'halloween'];
+export function autoTheme(d = new Date()) {
+  const m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day <= 25) return 'natal';
+  if ((m === 12 && day >= 26) || (m === 1 && day <= 6)) return 'anonovo';
+  if (m === 2 && day <= 25) return 'carnaval';
+  if ((m === 3 && day >= 20) || (m === 4 && day <= 20)) return 'pascoa';
+  if (m === 6) return 'junina';
+  if (m === 10 && day >= 15) return 'halloween';
+  return null;
+}
+
+// pisca-pisca no rodapé da parede
+function drawStringLights(ctx, colors, t, night) {
+  const y0 = TILE * 2 + 2;
+  for (let i = 0, x = 4; x < COLS * TILE - 4; x += 11, i++) {
+    const sag = Math.round(Math.sin((x / COLS) * 0.35) * 2 + 2);
+    const c = colors[i % colors.length];
+    const blink = (Math.floor(t / 450) + i) % 4 === 0;
+    if (night > 0.2 && !blink) {
+      ctx.fillStyle = `rgba(255,255,220,${0.12 * night})`;
+      ctx.fillRect(x - 2, y0 + sag - 2, 7, 7);
+    }
+    ctx.fillStyle = blink ? shade(c, 0.45) : c;
+    ctx.fillRect(x, y0 + sag, 3, 3);
+  }
+}
+
+// bandeirinhas (triângulos de 3 fileiras de pixels)
+function drawBunting(ctx, colors) {
+  const y0 = TILE * 2 + 2;
+  for (let i = 0, x = 6; x < COLS * TILE - 6; x += 14, i++) {
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fillRect(x, y0, 6, 2);
+    ctx.fillRect(x + 1, y0 + 2, 4, 2);
+    ctx.fillRect(x + 2, y0 + 4, 2, 2);
+  }
+}
+
+function drawTree(ctx, x, y, t) { // x = centro, y = base (px)
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(x - 26, y - 3, 52, 4);
+  ctx.fillStyle = '#7a4a21'; ctx.fillRect(x - 4, y - 8, 8, 8); // tronco
+  const greens = ['#1b5e20', '#2e7d32', '#43a047'];
+  const layers = [[46, 18], [34, 29], [22, 39]];
+  layers.forEach(([w, topOff], i) => {
+    const prevOff = i === 0 ? 8 : layers[i - 1][1];
+    ctx.fillStyle = greens[i % 3];
+    ctx.fillRect(x - w / 2, y - topOff, w, topOff - prevOff);
+  });
+  ctx.fillStyle = '#ffd54f'; // estrela
+  ctx.fillRect(x - 2, y - 45, 5, 5);
+  ctx.fillRect(x - 1, y - 47, 3, 9);
+  const cols = ['#ff5252', '#ffd54f', '#80d8ff', '#ff80c0'];
+  for (let i = 0; i < 10; i++) { // enfeites que piscam
+    const row = i % 3;
+    const lw = [40, 28, 16][row];
+    const lx = x - lw / 2 + (hash(`orn${i}`) % Math.max(1, lw - 4));
+    const ly = y - 13 - row * 10;
+    const blink = (Math.floor(t / 400) + i) % 3 === 0;
+    ctx.fillStyle = blink ? '#ffffff' : cols[i % 4];
+    ctx.fillRect(lx, ly, 3, 3);
+  }
+  ctx.fillStyle = '#b23a48'; ctx.fillRect(x - 24, y - 8, 10, 8); // presentes
+  ctx.fillStyle = '#ffd54f'; ctx.fillRect(x - 20, y - 8, 2, 8);
+  ctx.fillStyle = '#3b6ea5'; ctx.fillRect(x + 14, y - 8, 10, 8);
+  ctx.fillStyle = '#fff'; ctx.fillRect(x + 18, y - 8, 2, 8);
+}
+
+function drawPumpkin(ctx, x, y, t, night) { // x,y = top-left
+  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x + 1, y + 11, 14, 3);
+  ctx.fillStyle = '#e07b1f';
+  ctx.fillRect(x + 2, y + 2, 12, 10);
+  ctx.fillRect(x, y + 4, 16, 6);
+  ctx.fillStyle = '#c96a15'; // gomos
+  ctx.fillRect(x + 5, y + 2, 1, 10);
+  ctx.fillRect(x + 10, y + 2, 1, 10);
+  ctx.fillStyle = '#3a6b2a'; ctx.fillRect(x + 7, y, 3, 3); // talo
+  const glow = night > 0.3 && (Math.floor(t / 600) % 2 === 0);
+  ctx.fillStyle = glow ? '#ffd54f' : '#3a1c00'; // cara
+  ctx.fillRect(x + 4, y + 5, 2, 2);
+  ctx.fillRect(x + 11, y + 5, 2, 2);
+  ctx.fillRect(x + 5, y + 9, 7, 2);
+}
+
+function drawBonfire(ctx, x, y, t) { // x = centro, y = base
+  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.fillRect(x - 12, y - 2, 24, 3);
+  ctx.fillStyle = '#5b3a29'; // lenhas
+  ctx.fillRect(x - 10, y - 5, 20, 3);
+  ctx.fillRect(x - 8, y - 8, 16, 3);
+  const f = Math.floor(t / 200) % 2;
+  ctx.fillStyle = '#e65100'; // chamas
+  ctx.fillRect(x - 6, y - 16 - f * 2, 12, 8 + f * 2);
+  ctx.fillStyle = '#ff9800';
+  ctx.fillRect(x - 4, y - 20 + f * 2, 8, 10 - f * 2);
+  ctx.fillStyle = '#ffd54f';
+  ctx.fillRect(x - 2, y - 17 - f, 4, 8 + f);
+}
+
+function drawEggs(ctx) {
+  const spots = [[3.2, 13.4], [7.5, 13.6], [15.5, 13.4], [21.5, 13.5]];
+  const cols = ['#ff80c0', '#80d8ff', '#ffd54f', '#a5d6a7'];
+  spots.forEach(([tx, ty], i) => {
+    const x = tx * TILE, y = ty * TILE;
+    ctx.fillStyle = cols[i % 4];
+    ctx.fillRect(x, y, 5, 6);
+    ctx.fillRect(x + 1, y - 1, 3, 1);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x, y + 2, 5, 1);
+  });
+  // cestinha perto da porta
+  ctx.fillStyle = '#8a5a33'; ctx.fillRect(10.6 * TILE, 13.2 * TILE, 14, 8);
+  ctx.fillStyle = '#6d4c41'; ctx.fillRect(10.6 * TILE, 13.2 * TILE, 14, 2);
+  ctx.fillStyle = '#ff80c0'; ctx.fillRect(10.8 * TILE, 13.05 * TILE, 3, 3);
+  ctx.fillStyle = '#80d8ff'; ctx.fillRect(11.3 * TILE, 13.05 * TILE, 3, 3);
+}
+
+function drawConfetti(ctx) {
+  const cols = ['#2e8b57', '#ffd54f', '#ff80c0', '#3b6ea5', '#ff5252'];
+  for (let i = 0; i < 46; i++) {
+    const x = (hash(`cf${i}`) % (COLS * TILE - 4)) + 2;
+    const y = (12.4 * TILE) + (hash(`cfy${i}`) % (1.4 * TILE));
+    ctx.fillStyle = cols[i % 5];
+    ctx.fillRect(x, y, 2, 2);
+  }
+}
+
+function drawFireworks(ctx, t, night) {
+  if (night <= 0.3) return;
+  const cols = ['#ffd54f', '#ff80c0', '#80d8ff'];
+  for (const [wi, wx] of [2, 10, 18].entries()) {
+    const cx = wx * TILE + 20 + (hash(`fw${wi}`) % 24), cy = 10 + (hash(`fwy${wi}`) % 6);
+    const phase = (t / 700 + wi) % 3;
+    if (phase > 1.6) continue;
+    const r = 2 + phase * 4;
+    ctx.fillStyle = cols[wi % 3];
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2);
+    }
+  }
+}
+
+function drawSpiderWeb(ctx, x, y) { // canto superior direito
+  ctx.fillStyle = 'rgba(220,220,220,.5)';
+  ctx.fillRect(x, y, 20, 1);
+  ctx.fillRect(x + 19, y, 1, 16);
+  ctx.fillRect(x + 4, y + 3, 12, 1);
+  ctx.fillRect(x + 15, y + 3, 1, 9);
+  ctx.fillRect(x + 8, y + 7, 8, 1);
+  ctx.fillRect(x + 4, y + 3, 1, 6);
+  ctx.fillRect(x + 9, y + 11, 5, 1);
+}
+
+function drawTheme(ctx, theme, t, night) {
+  switch (theme) {
+    case 'natal':
+      drawStringLights(ctx, ['#ff5252', '#43a047', '#ffd54f', '#80d8ff'], t, night);
+      drawTree(ctx, Math.round(1.7 * TILE), Math.round(13.9 * TILE), t);
+      break;
+    case 'anonovo':
+      drawStringLights(ctx, ['#ffd54f', '#ffffff', '#fff7c2'], t, night);
+      drawFireworks(ctx, t, night);
+      break;
+    case 'carnaval':
+      drawBunting(ctx, ['#2e8b57', '#ffd54f', '#3b6ea5', '#ff80c0']);
+      drawConfetti(ctx);
+      break;
+    case 'pascoa':
+      drawEggs(ctx);
+      drawStringLights(ctx, ['#ff80c0', '#80d8ff', '#a5d6a7'], t, night);
+      break;
+    case 'junina':
+      drawBunting(ctx, ['#ff5252', '#ffd54f', '#2e8b57', '#3b6ea5', '#ff80c0']);
+      drawBonfire(ctx, Math.round(6.5 * TILE), Math.round(13.8 * TILE), t);
+      break;
+    case 'halloween':
+      drawStringLights(ctx, ['#e07b1f', '#7d4aa8', '#e07b1f'], t, night);
+      drawPumpkin(ctx, Math.round(10.3 * TILE), Math.round(13.1 * TILE), t, night);
+      drawPumpkin(ctx, Math.round(13.4 * TILE), Math.round(13.1 * TILE), t, night);
+      drawSpiderWeb(ctx, Math.round(22.6 * TILE), 2);
+      break;
+  }
+}
+
 // ---- main -----------------------------------------------------------------
+
+// Where every agent is on screen right now (unscaled pixels, sprite top-left).
+// Used by drawOffice and by the page for tap hit-testing / scoreboard.
+export function agentPositions(state, t) {
+  const agents = state.agents || state || [];
+  const laidOut = layoutRooms(state.rooms);
+  const idleDelay = state.leisureMs ?? IDLE_DELAY_MS;
+  const out = new Map();
+  for (const a of agents) {
+    if (a.status === 'walk') continue;
+    const L = computeLeisure(a, laidOut, t, idleDelay);
+    out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
+  }
+  for (const id of [...leisure.keys()]) if (!agents.find(a => a.id === id)) leisure.delete(id);
+  for (const a of agents) {
+    if (a.status !== 'walk') continue;
+    const desk = deskPos(laidOut, a);
+    const sx = DOOR.x * TILE + 8 - 12, sy = DOOR.y * TILE - 30;
+    const tx = desk.x * TILE + 8 - 12, ty = desk.y * TILE + 14;
+    const roomB = laidOut.find(r => r.id === a.room) || laidOut[0];
+    const path = routePath(laidOut, { x: sx, y: sy }, { x: tx, y: ty }, roomB);
+    const prog = Math.min(1, ((t - (a.walkStart || t)) / 1800));
+    const pos = walkPathPos(path, prog);
+    out.set(a.id, { x: pos.x, y: pos.y, phase: 'walkin', desk, agent: a });
+  }
+  return out;
+}
+
+// ---- day/night --------------------------------------------------------------
+function smooth(a, b, x) { const f = Math.min(1, Math.max(0, (x - a) / (b - a))); return f * f * (3 - 2 * f); }
+// state.dayPhase: 0..1 (0 = midnight, 0.5 = noon). undefined -> always day.
+export function nightFactor(dayPhase) {
+  if (dayPhase == null) return 0;
+  const h = (((dayPhase % 1) + 1) % 1) * 24;
+  return Math.min(1, smooth(17, 20, h) + (h < 7 ? 1 - smooth(5, 7, h) : 0));
+}
+function mixHex(c1, c2, f) {
+  const a = parseInt(c1.slice(1), 16), b = parseInt(c2.slice(1), 16);
+  const ch = (sa, sb) => Math.max(0, Math.min(255, Math.round(sa + (sb - sa) * f)));
+  return '#' + [ch(a >> 16, b >> 16), ch((a >> 8) & 255, (b >> 8) & 255), ch(a & 255, b & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+// night pass: dims everything, then lights it back up (lamps, monitors, neon)
+function drawNight(ctx, night, laidOut, positions, state) {
+  ctx.fillStyle = `rgba(8,10,30,${0.55 * night})`;
+  ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
+  // warm lamp pools over the desks
+  for (const room of laidOut) for (const d of room.desks) {
+    const cx = d.x * TILE + 8, cy = d.y * TILE + 22;
+    ctx.fillStyle = `rgba(255,205,120,${0.05 * night})`; ctx.fillRect(cx - 42, cy - 30, 84, 60);
+    ctx.fillStyle = `rgba(255,205,120,${0.06 * night})`; ctx.fillRect(cx - 30, cy - 22, 60, 44);
+    ctx.fillStyle = `rgba(255,205,120,${0.07 * night})`; ctx.fillRect(cx - 18, cy - 14, 36, 28);
+  }
+  // monitor glow on desks with someone working
+  for (const P of positions.values()) {
+    if (P.phase !== 'seat' || !P.agent || !WORKING_STATES.has(P.agent.status)) continue;
+    const cx = P.desk.x * TILE + 8;
+    ctx.fillStyle = `rgba(120,200,255,${0.14 * night})`;
+    ctx.fillRect(cx - 14, P.desk.y * TILE - 2, 28, 18);
+  }
+  // neon signs shine at night
+  for (const o of (state.objects || [])) {
+    if (o.type !== 'neon') continue;
+    ctx.fillStyle = `rgba(255,64,129,${0.22 * night})`;
+    ctx.fillRect(o.x * TILE - 8, o.y * TILE - 4, 64, 24);
+    ctx.fillStyle = `rgba(255,120,180,${0.25 * night})`;
+    ctx.fillRect(o.x * TILE + 2, o.y * TILE + 3, 44, 10);
+  }
+}
 
 export function drawOffice(ctx, state, t) {
   const agents = state.agents || state || [];
   const laidOut = layoutRooms(state.rooms);
+  const night = nightFactor(state.dayPhase);
 
-  drawWall(ctx);
+  drawWall(ctx, night);
   drawFloor(ctx);
   for (const room of laidOut) drawRoom(ctx, room);
   for (const o of (state.objects || [])) drawObject(ctx, o, t);
@@ -676,47 +966,41 @@ export function drawOffice(ctx, state, t) {
   ctx.fillRect(DOOR.x * TILE - 10, DOOR.y * TILE + 7, 36, 1);
   ctx.fillRect(DOOR.x * TILE - 10, DOOR.y * TILE + 10, 36, 1);
 
-  const seated = agents.filter(a => a.status !== 'walk');
-  const walking = agents.filter(a => a.status === 'walk');
-  const idleDelay = state.leisureMs ?? IDLE_DELAY_MS;
-  const leisureOf = new Map();
-  for (const a of seated) leisureOf.set(a.id, computeLeisure(a, laidOut, t, idleDelay));
-  for (const id of [...leisure.keys()]) if (!agents.find(a => a.id === id)) leisure.delete(id);
+  const positions = agentPositions(state, t);
 
   for (const room of laidOut) for (const d of room.desks) drawChair(ctx, d.x, d.y);
 
-  for (const a of seated) {
-    const L = leisureOf.get(a.id);
+  for (const a of agents) {
+    const P = positions.get(a.id);
+    if (!P) continue;
     const pal = characterPalette(a.id);
     const frame = Math.floor(t / 180) + (hash(a.id) % 4);
-    if (L.phase === 'seat') {
+    if (P.phase === 'seat') {
       const st = a.status === 'working' ? 'typing' : a.status === 'done' || a.status === 'error' ? 'idle' : a.status;
-      drawSeated(ctx, Math.round(L.pos.x), Math.round(L.pos.y), pal, { frame, status: st });
-    } else if (L.phase === 'play') {
-      const act = L.target.activity;
+      drawSeated(ctx, Math.round(P.x), Math.round(P.y), pal, { frame, status: st });
+    } else if (P.phase === 'play') {
+      const act = P.activity;
       const bob = Math.round(Math.sin(t / 260 + hash(a.id)) * 1.5);
       const armsBusy = act === 'arcade' || act === 'foosball' || act === 'tv';
-      drawStanding(ctx, Math.round(L.pos.x), Math.round(L.pos.y) + bob, pal, { frame, status: armsBusy ? 'typing' : 'idle' });
+      drawStanding(ctx, Math.round(P.x), Math.round(P.y) + bob, pal, { frame, status: armsBusy ? 'typing' : 'idle' });
     } else {
-      drawStanding(ctx, Math.round(L.pos.x), Math.round(L.pos.y), pal, { status: 'walk', walkFrame: Math.floor(t / 120) });
+      drawStanding(ctx, Math.round(P.x), Math.round(P.y), pal, { status: 'walk', walkFrame: Math.floor(t / 120) });
     }
   }
 
   for (const room of laidOut) for (const d of room.desks) {
-    const occupant = seated.find(a => {
-      const L = leisureOf.get(a.id);
-      if (L.phase !== 'seat') return false;
-      const p = deskPos(laidOut, a);
-      return p.x === d.x && p.y === d.y;
+    const occupant = agents.find(a => {
+      const P = positions.get(a.id);
+      return P && P.phase === 'seat' && P.desk.x === d.x && P.desk.y === d.y;
     });
     drawDesk(ctx, d.x, d.y, !!occupant, occupant ? occupant.status : 'idle');
   }
 
-  for (const a of seated) {
-    const L = leisureOf.get(a.id);
-    if (L.phase !== 'seat') continue;
-    const desk = deskPos(laidOut, a);
-    const px = desk.x * TILE + 8 - 12, py = desk.y * TILE + 14;
+  for (const a of agents) {
+    const P = positions.get(a.id);
+    if (!P || P.phase !== 'seat') continue;
+    const desk = P.desk;
+    const px = P.x, py = P.y;
     if (a.status === 'reading') { // book on the desk in front of them
       ctx.fillStyle = '#fff';
       ctx.fillRect(px + 7, desk.y * TILE + 10, 10, 5);
@@ -740,15 +1024,17 @@ export function drawOffice(ctx, state, t) {
     ctx.fillText(String(a.label || '?').slice(0, 10), px - 4, desk.y * TILE + 47);
   }
 
-  for (const a of walking) {
-    const desk = deskPos(laidOut, a);
-    const pal = characterPalette(a.id);
-    const sx = DOOR.x * TILE + 8 - 12, sy = DOOR.y * TILE - 30;
-    const tx = desk.x * TILE + 8 - 12, ty = desk.y * TILE + 14;
-    const roomB = laidOut.find(r => r.id === a.room) || laidOut[0];
-    const path = routePath(laidOut, { x: sx, y: sy }, { x: tx, y: ty }, roomB);
-    const prog = Math.min(1, ((t - (a.walkStart || t)) / 1800));
-    const pos = walkPathPos(path, prog);
-    drawStanding(ctx, Math.round(pos.x), Math.round(pos.y), pal, { status: prog < 1 ? 'walk' : 'idle', walkFrame: Math.floor(t / 120) });
+  // speech bubbles (evento say) sobre a cabeça, na mesa ou na sala de jogos
+  for (const a of agents) {
+    const P = positions.get(a.id);
+    if (!P) continue;
+    const say = agentBubble(a, t);
+    if (say) drawSayBubble(ctx, P.x + 12, P.y - 6, say);
   }
+
+  // decoração sazonal (automática pela data, ou escolhida na página)
+  const theme = state.theme === '' ? null : (state.theme || autoTheme());
+  if (theme) drawTheme(ctx, theme, t, night);
+
+  if (night > 0.03) drawNight(ctx, night, laidOut, positions, state);
 }

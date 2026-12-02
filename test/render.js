@@ -11,6 +11,7 @@ const out = process.argv[2] || path.join(__dirname, '..', 'docs', 'assets', 'off
 const T0 = Number(process.env.DEMO_T || 0);
 const ctx = makeCtx();
 const state = DEMO_STATE(T0);
+if (process.env.DEMO_PHASE) state.dayPhase = Number(process.env.DEMO_PHASE); // 0..1 (0 = meia-noite)
 seedLeisure(state, T0);
 drawOffice(ctx, state, T0);
 fs.writeFileSync(out, encodePng(ctx.buf));
