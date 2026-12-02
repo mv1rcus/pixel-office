@@ -1,5 +1,5 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=4';
-import { initOfficeUI } from './ui.js?v=4';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=5';
+import { initOfficeUI } from './ui.js?v=5';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -247,6 +247,8 @@ function loop(t) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   state.dayPhase = ui.getDayPhase();
   state.theme = ui.getTheme();
+  state.preset = ui.getPreset();
+  state.pet = ui.getPet();
   drawOffice(ctx, state, t);
   drawEditOverlay();
   requestAnimationFrame(loop);

@@ -1,6 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=4';
-import { demoStateAt } from './demo-scene.js?v=4';
-import { initOfficeUI } from '../ui.js?v=4';
+import { drawOffice, SCALE } from '../office.js?v=5';
+import { demoStateAt } from './demo-scene.js?v=5';
+import { initOfficeUI } from '../ui.js?v=5';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -44,6 +44,8 @@ function loop(t) {
   lastState = demoStateAt(t);
   lastState.dayPhase = ui.getDayPhase();
   lastState.theme = ui.getTheme();
+  lastState.preset = ui.getPreset();
+  lastState.pet = ui.getPet();
   drawOffice(ctx, lastState, t);
   requestAnimationFrame(loop);
 }

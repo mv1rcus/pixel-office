@@ -216,37 +216,94 @@ function rrect(ctx, x, y, w, h, r, color) { // rounded rect via fillRects (stub-
 
 // ---- environment ----------------------------------------------------------
 
-function drawFloor(ctx) {
+// ---- presets de escritório --------------------------------------------------
+// state.preset: 'startup' | 'hacker' | 'cafeteria' | 'espaco' | ''/undefined = padrão.
+export const PRESETS = ['startup', 'hacker', 'cafeteria', 'espaco'];
+function presetPal(preset) {
+  switch (preset) {
+    case 'startup':
+      return { wall: '#e7ebf2', base: '#c3cad6', floor: ['#caa471', '#cea978', '#c59e6b', '#d2ae7c'], seam: 'rgba(96,74,44,.22)' };
+    case 'hacker':
+      return { wall: '#161a24', base: '#0d1017', floor: ['#22262f', '#252932', '#20242c', '#282c36'], seam: 'rgba(0,255,140,.08)', skyN: '#02180c', star: 'rgba(120,255,170,' };
+    case 'cafeteria':
+      return { wall: '#f3e3c8', base: '#d8c4a2', floor: null, seam: 'rgba(120,60,40,.25)' }; // floor null = xadrez
+    case 'espaco':
+      return { wall: '#0b1026', base: '#141a33', floor: ['#39404f', '#3d4453', '#363d4b', '#404756'], seam: 'rgba(150,170,220,.18)', skyD: '#05070f', skyN: '#05070f' };
+    default: return null;
+  }
+}
+
+function drawFloor(ctx, preset = null) {
+  if (preset === 'cafeteria') {
+    // piso xadrez de lanchonete
+    for (let y = 2; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        ctx.fillStyle = (x + y) % 2 ? '#efe6d8' : '#c2504a';
+        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+        ctx.fillStyle = 'rgba(120,60,40,.18)';
+        ctx.fillRect(x * TILE, y * TILE, TILE, 1);
+        ctx.fillRect(x * TILE, y * TILE, 1, TILE);
+      }
+    }
+    return;
+  }
+  const pal = presetPal(preset);
+  const shades = pal ? pal.floor : ['#b98d5f', '#bd9468', '#b3885a', '#c09a6e'];
+  const seam = pal ? pal.seam : 'rgba(90,60,30,.25)';
   // wood planks
   for (let y = 2; y < ROWS; y++) {
     for (let x = 0; x < COLS; x++) {
       const n = hash(`${x},${y}`);
-      const shades = ['#b98d5f', '#bd9468', '#b3885a', '#c09a6e'];
       ctx.fillStyle = shades[n % shades.length];
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-      ctx.fillStyle = 'rgba(90,60,30,.25)'; // plank seams
+      ctx.fillStyle = seam; // plank seams
       if ((n >>> 4) % 3 === 0) ctx.fillRect(x * TILE + (n % 12), y * TILE, 1, TILE);
       ctx.fillRect(x * TILE, y * TILE, TILE, 1);
     }
   }
 }
 
-function drawWall(ctx, night = 0) {
-  ctx.fillStyle = '#e8dcc0';
+function drawWall(ctx, night = 0, preset = null) {
+  const pal = presetPal(preset);
+  ctx.fillStyle = pal ? pal.wall : '#e8dcc0';
   ctx.fillRect(0, 0, COLS * TILE, TILE * 2);
-  ctx.fillStyle = '#c9b892'; // baseboard
+  ctx.fillStyle = pal ? pal.base : '#c9b892'; // baseboard
   ctx.fillRect(0, TILE * 2 - 3, COLS * TILE, 3);
+  if (preset === 'espaco') { // estrelas na parede
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    for (let i = 0; i < 26; i++) {
+      const sx = hash(`ws${i}`) % (COLS * TILE);
+      const sy = 2 + (hash(`ws2${i}`) % (TILE * 2 - 6));
+      ctx.fillRect(sx, sy, 1, 1);
+    }
+  }
 
   // three windows over the desk groups (sky follows the day/night cycle)
+  const skyD = pal && pal.skyD ? pal.skyD : '#aee3ff';
+  const skyN = pal && pal.skyN ? pal.skyN : '#131c40';
   for (const wx of [2, 10, 18]) {
     const x = wx * TILE, y = 5, w = TILE * 4, h = 22;
-    ctx.fillStyle = '#fdfdfd'; // frame
+    ctx.fillStyle = preset === 'espaco' ? '#9aa4b8' : '#fdfdfd'; // frame
     ctx.fillRect(x - 2, y - 2, w + 4, h + 6);
-    ctx.fillStyle = mixHex('#aee3ff', '#131c40', night); // sky
+    ctx.fillStyle = mixHex(skyD, skyN, preset === 'espaco' ? 0 : night); // sky
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = mixHex('#d8f1ff', '#0d1430', night);
+    ctx.fillStyle = mixHex(pal && pal.skyD ? pal.skyD : '#d8f1ff', pal && pal.skyN ? pal.skyN : '#0d1430', preset === 'espaco' ? 0 : night);
     ctx.fillRect(x, y + h - 7, w, 7);
-    if (night < 0.5) {
+    if (preset === 'espaco') { // janela dá pro espaço: estrelas + planeta
+      ctx.fillStyle = 'rgba(255,255,255,.9)';
+      for (let i = 0; i < 5; i++) {
+        ctx.fillRect(x + 3 + (hash(`sp${wx},${i}`) % (w - 8)), y + 2 + (hash(`sp2${wx},${i}`) % 16), 1, 1);
+      }
+      const ex = x + 5 + (wx % 3) * 6, ey = y + 3;
+      ctx.fillStyle = '#2e6fb2'; // planeta
+      ctx.fillRect(ex, ey, 8, 8);
+      ctx.fillRect(ex - 1, ey + 2, 10, 4);
+      ctx.fillStyle = '#3f9e4d';
+      ctx.fillRect(ex + 1, ey + 1, 3, 2);
+      ctx.fillRect(ex + 5, ey + 4, 2, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      ctx.fillRect(ex + 2, ey + 2, 2, 1);
+    } else if (night < 0.5) {
       ctx.fillStyle = '#fff7c2'; // sun
       ctx.fillRect(x + 6, y + 3, 5, 5);
     } else {
@@ -255,7 +312,7 @@ function drawWall(ctx, night = 0) {
       ctx.fillStyle = mixHex('#f4f1d8', '#131c40', 0.45);
       ctx.fillRect(x + w - 12, y + 4, 2, 2);
       if (night > 0.2) { // stars
-        ctx.fillStyle = `rgba(255,255,255,${0.85 * night})`;
+        ctx.fillStyle = `${pal && pal.star ? pal.star : 'rgba(255,255,255,'}${0.85 * night})`;
         for (let i = 0; i < 4; i++) {
           const sx = x + 3 + (hash(`st${wx},${i}`) % (w - 8));
           const sy = y + 2 + (hash(`st2${wx},${i}`) % 9);
@@ -949,13 +1006,143 @@ function drawNight(ctx, night, laidOut, positions, state) {
   }
 }
 
+// decoração extra de cada preset (cores já consideram a noite)
+function drawPresetDecor(ctx, preset, t, night) {
+  if (preset === 'startup') {
+    // tapete da área de convivência + vasinhos
+    rrect(ctx, 8.5 * TILE, 11.6 * TILE, 7 * TILE, 2.4 * TILE, 5, 'rgba(74,122,168,.28)');
+    rrect(ctx, 8.8 * TILE, 11.9 * TILE, 6.4 * TILE, 1.8 * TILE, 4, 'rgba(120,170,220,.28)');
+    for (const px of [Math.round(0.6 * TILE), Math.round(23 * TILE)]) {
+      const py = Math.round(13.4 * TILE);
+      ctx.fillStyle = '#b23a48'; ctx.fillRect(px, py, 8, 6);
+      ctx.fillStyle = '#2e8b57';
+      ctx.fillRect(px + 1, py - 4, 2, 4); ctx.fillRect(px + 4, py - 6, 2, 6); ctx.fillRect(px + 6, py - 3, 2, 3);
+    }
+  } else if (preset === 'hacker') {
+    // rodapé neon + chuva de pixels nas janelas + terminal no quadro
+    ctx.fillStyle = 'rgba(0,255,140,.5)'; ctx.fillRect(0, TILE * 2 - 1, COLS * TILE, 1);
+    for (const wx of [2, 10, 18]) {
+      for (let i = 0; i < 6; i++) {
+        const col = wx * TILE + 4 + (hash(`mx${wx},${i}`) % 56);
+        const yy = 5 + ((Math.floor(t / 90) + i * 7 + (hash(`my${wx},${i}`) % 20)) % 20);
+        ctx.fillStyle = i % 3 ? 'rgba(0,255,140,.75)' : 'rgba(160,255,200,.9)';
+        ctx.fillRect(col, yy, 1, 2);
+      }
+    }
+    ctx.fillStyle = '#0f3'; ctx.font = '6px monospace';
+    ctx.fillText('root@office:~$', Math.round(6.7 * TILE), 27);
+  } else if (preset === 'cafeteria') {
+    // luminárias penduradas + quadro de menu
+    for (const lx of [4.5, 12, 19.5]) {
+      const x = Math.round(lx * TILE);
+      ctx.fillStyle = '#5a4632'; ctx.fillRect(x, 0, 1, 14);
+      ctx.fillStyle = '#c2504a'; ctx.fillRect(x - 3, 14, 7, 3);
+      ctx.fillStyle = mixHex('#cbb9a0', '#ffd98a', night); ctx.fillRect(x - 1, 17, 3, 2);
+      if (night > 0.1) { ctx.fillStyle = `rgba(255,215,140,${0.10 * night})`; ctx.fillRect(x - 8, 18, 17, 26); }
+    }
+    ctx.fillStyle = '#3a2f28'; ctx.fillRect(270, 6, 16, 20);
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillRect(272, 9, 12, 1); ctx.fillRect(272, 13, 9, 1); ctx.fillRect(272, 17, 11, 1); ctx.fillRect(272, 21, 7, 1);
+  } else if (preset === 'espaco') {
+    // pôster de foguete + luz de status piscando
+    const px = Math.round(23.15 * TILE), py = 3;
+    ctx.fillStyle = '#c9d2e0'; ctx.fillRect(px + 3, py, 4, 10);      // corpo
+    ctx.fillStyle = '#d94f3d'; ctx.fillRect(px + 3, py - 2, 4, 2);    // ponta
+    ctx.fillRect(px + 1, py + 8, 2, 3); ctx.fillRect(px + 7, py + 8, 2, 3); // aletas
+    ctx.fillStyle = '#7fd4ff'; ctx.fillRect(px + 4, py + 3, 2, 2);    // vigia
+    ctx.fillStyle = '#ffb347'; ctx.fillRect(px + 4, py + 11, 2, 3);   // chama
+    if (Math.floor(t / 600) % 2 === 0) {
+      ctx.fillStyle = 'rgba(255,90,90,.9)'; ctx.fillRect(Math.round(22.6 * TILE), 4, 2, 2);
+    }
+  }
+}
+
+// ---- pets --------------------------------------------------------------------
+// state.pet: { kind: 'cat'|'dog', color: '<hex ou nome>' } | null.
+export const PETS = {
+  cat: { colors: { laranja: '#e0a100', cinza: '#9aa0a6', preto: '#404040' } },
+  dog: { colors: { caramelo: '#b06a2a', marrom: '#6b4a2a' } },
+};
+const petS = { x: 2.5 * TILE, tx: 8 * TILE, dir: 1, mode: 'walk', lastT: 0, until: 0 };
+function computePet(t, night) {
+  const s = petS;
+  const dt = Math.min(200, Math.max(0, t - s.lastT)); s.lastT = t;
+  const napX = DOOR.x * TILE - 40; // cantinho do capacho
+  if (s.mode === 'walk') {
+    if (night > 0.6) s.tx = napX; // de noite vai pro cantinho dormir
+    const d = Math.sign(s.tx - s.x) || 1;
+    s.dir = d;
+    s.x += d * 0.05 * dt;
+    if (Math.abs(s.x - s.tx) < 2) {
+      const r = hash(`pet${Math.floor(t / 977)}`);
+      if (night > 0.6 || r % 4 === 0) { s.mode = 'sleep'; s.until = t + 6000 + (r % 5) * 1000; }
+      else { s.mode = 'pause'; s.until = t + 1500 + (r % 4) * 700; }
+    }
+  } else if (t > s.until && (s.mode !== 'sleep' || night <= 0.6)) {
+    s.mode = 'walk';
+    const r = hash(`petgo${Math.floor(t / 1313)}`);
+    s.tx = (1.5 + (r % 200) / 10) * TILE; // passeia pelo corredor de baixo
+  }
+  return s;
+}
+function drawPet(ctx, x, y, kind, color, mode, dir, frame, t) {
+  const dark = shade(color, 0.7);
+  const f = mode === 'walk' ? frame % 2 : 0;
+  if (mode === 'sleep') { // enrolado dormindo
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y - 4, 9, 4);
+    ctx.fillRect(x + 7, y - 3, 4, 3); // cabeça encostada
+    ctx.fillStyle = dark;
+    ctx.fillRect(x, y - 1, 11, 1);    // rabo por cima
+    ctx.fillRect(x + 7, y - 4, 1, 1); // orelha
+    return;
+  }
+  if (dir < 0) x += 2; // compensa o rabo do outro lado
+  if (kind === 'cat') {
+    ctx.fillStyle = dark; // rabo levantado atrás
+    ctx.fillRect(x - 2, y - 7 + f, 2, 2);
+    ctx.fillRect(x - 3, y - 8 + f, 1, 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y - 6, 10, 5);                       // corpo
+    ctx.fillRect(x + 9, y - 8, 5, 5);                    // cabeça
+    ctx.fillRect(x + 9, y - 9, 2, 1); ctx.fillRect(x + 12, y - 9, 2, 1); // orelhas
+    ctx.fillRect(x + 1 + f, y - 1, 2, 1); ctx.fillRect(x + 7 - f, y - 1, 2, 1); // patas
+    ctx.fillStyle = dark;
+    ctx.fillRect(x + 12, y - 6, 1, 1); // olho
+  } else {
+    ctx.fillStyle = dark; // rabo abanando
+    ctx.fillRect(x - 1 - f, y - 9 + f, 2, 3);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y - 7, 11, 6);                       // corpo
+    ctx.fillRect(x + 10, y - 9, 5, 6);                   // cabeça
+    ctx.fillRect(x + 15, y - 6, 2, 2);                   // focinho
+    ctx.fillRect(x + 1 + f, y - 1, 2, 1); ctx.fillRect(x + 7 - f, y - 1, 2, 1); // patas
+    ctx.fillStyle = dark;
+    ctx.fillRect(x + 13, y - 9, 2, 3); // orelha caída
+    ctx.fillRect(x + 16, y - 6, 1, 1); // nariz
+  }
+}
+function drawPets(ctx, state, t, night) {
+  const pet = state.pet;
+  if (!pet || !pet.kind || !PETS[pet.kind]) return;
+  const color = PETS[pet.kind].colors[pet.color] || pet.color || Object.values(PETS[pet.kind].colors)[0];
+  const s = computePet(t, night);
+  const y = Math.round(13.42 * TILE);
+  drawPet(ctx, Math.round(s.x), y, pet.kind, color, s.mode, s.dir, Math.floor(t / 160), t);
+  if (s.mode === 'sleep' && Math.floor(t / 700) % 2 === 0) {
+    ctx.fillStyle = '#777'; ctx.font = '6px monospace';
+    ctx.fillText('z', Math.round(s.x) + 13, y - 8);
+  }
+}
+
 export function drawOffice(ctx, state, t) {
   const agents = state.agents || state || [];
   const laidOut = layoutRooms(state.rooms);
   const night = nightFactor(state.dayPhase);
+  const preset = state.preset || null;
 
-  drawWall(ctx, night);
-  drawFloor(ctx);
+  drawWall(ctx, night, preset);
+  drawFloor(ctx, preset);
   for (const room of laidOut) drawRoom(ctx, room);
   for (const o of (state.objects || [])) drawObject(ctx, o, t);
 
@@ -1035,6 +1222,8 @@ export function drawOffice(ctx, state, t) {
   // decoração sazonal (automática pela data, ou escolhida na página)
   const theme = state.theme === '' ? null : (state.theme || autoTheme());
   if (theme) drawTheme(ctx, theme, t, night);
+  if (preset) drawPresetDecor(ctx, preset, t, night);
+  drawPets(ctx, state, t, night);
 
   if (night > 0.03) drawNight(ctx, night, laidOut, positions, state);
 }

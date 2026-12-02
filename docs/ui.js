@@ -1,7 +1,7 @@
 // ui.js — UI compartilhada da página (uso real e demo):
 // tocar no boneco (o que ele faz agora), placar do dia, aviso de aprovação,
 // dia/noite e editor de visual por agente. Zero dependências.
-import { TILE, COLS, ROWS, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES } from './office.js?v=4';
+import { TILE, COLS, ROWS, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES } from './office.js?v=5';
 
 const STATUS_PT = {
   typing: 'escrevendo código', working: 'trabalhando', running: 'rodando comando',
@@ -56,6 +56,8 @@ export function initOfficeUI(opts) {
   const bellBtn = mkBtn('🔕', 'aviso quando um agente pedir aprovação');
   const dayBtn = mkBtn('🌓', 'dia/noite: toque pra alternar automático/dia/noite');
   const themeBtn = mkBtn('🎀', 'tema sazonal do escritório');
+  const presetBtn = mkBtn('🏢', 'estilo do escritório');
+  const petBtn = mkBtn('🐾', 'pet do escritório');
   const tvBtn = mkBtn('📺', 'modo TV: tela cheia só com o escritório');
 
   // ---- tema sazonal -----------------------------------------------------------
@@ -90,6 +92,69 @@ export function initOfficeUI(opts) {
     const open = !themeSheet.classList.contains('open');
     closeSheets(open ? themeSheet : null);
     if (open) { renderThemeSheet(); themeSheet.classList.add('open'); }
+  };
+
+  // ---- estilo do escritório (preset) ------------------------------------------
+  const PRESET_PT = { padrao: '🏠 padrão', startup: '🚀 startup', hacker: '💚 hacker neon', cafeteria: '☕ cafeteria', espaco: '🪐 espaço' };
+  const presetSheet = mkSheet('po-preset');
+  let presetMode = localStorage.getItem('po_preset') || 'padrao';
+  if (!PRESET_PT[presetMode]) presetMode = 'padrao';
+  function getPreset() { return presetMode === 'padrao' ? undefined : presetMode; }
+  function renderPresetSheet() {
+    let html = `<h2>estilo do escritório <button class="po-x" type="button">✕</button></h2><div class="po-swatches">`;
+    for (const [id, label] of Object.entries(PRESET_PT)) {
+      html += `<button type="button" class="txt ${presetMode === id ? 'sel' : ''}" data-p="${id}">${label}</button>`;
+    }
+    html += `</div><div class="po-actions"><button type="button" class="po-act" data-act="done">pronto</button></div>`;
+    presetSheet.innerHTML = html;
+    presetSheet.querySelector('.po-x').onclick = () => presetSheet.classList.remove('open');
+    presetSheet.querySelector('[data-act=done]').onclick = () => presetSheet.classList.remove('open');
+    presetSheet.querySelectorAll('[data-p]').forEach(b => {
+      b.onclick = () => {
+        presetMode = b.dataset.p;
+        try { localStorage.setItem('po_preset', presetMode); } catch {}
+        renderPresetSheet();
+      };
+    });
+  }
+  presetBtn.onclick = () => {
+    const open = !presetSheet.classList.contains('open');
+    closeSheets(open ? presetSheet : null);
+    if (open) { renderPresetSheet(); presetSheet.classList.add('open'); }
+  };
+
+  // ---- pet do escritório --------------------------------------------------------
+  const PET_PT = { none: '🚫 sem pet', 'cat:laranja': '🐱 gato laranja', 'cat:cinza': '🐱 gato cinza', 'cat:preto': '🐱 gato preto', 'dog:caramelo': '🐶 cachorro caramelo', 'dog:marrom': '🐶 cachorro marrom' };
+  const petSheet = mkSheet('po-pet');
+  let petMode = localStorage.getItem('po_pet') || 'none';
+  if (!PET_PT[petMode]) petMode = 'none';
+  function getPet() {
+    if (petMode === 'none') return null;
+    const [kind, color] = petMode.split(':');
+    return { kind, color };
+  }
+  function renderPetSheet() {
+    let html = `<h2>pet do escritório <button class="po-x" type="button">✕</button></h2>` +
+      `<div class="po-empty">ele passeia pelo corredor, tira sonecas e dorme de noite.</div><div class="po-swatches">`;
+    for (const [id, label] of Object.entries(PET_PT)) {
+      html += `<button type="button" class="txt ${petMode === id ? 'sel' : ''}" data-m="${id}">${label}</button>`;
+    }
+    html += `</div><div class="po-actions"><button type="button" class="po-act" data-act="done">pronto</button></div>`;
+    petSheet.innerHTML = html;
+    petSheet.querySelector('.po-x').onclick = () => petSheet.classList.remove('open');
+    petSheet.querySelector('[data-act=done]').onclick = () => petSheet.classList.remove('open');
+    petSheet.querySelectorAll('[data-m]').forEach(b => {
+      b.onclick = () => {
+        petMode = b.dataset.m;
+        try { localStorage.setItem('po_pet', petMode); } catch {}
+        renderPetSheet();
+      };
+    });
+  }
+  petBtn.onclick = () => {
+    const open = !petSheet.classList.contains('open');
+    closeSheets(open ? petSheet : null);
+    if (open) { renderPetSheet(); petSheet.classList.add('open'); }
   };
 
   // ---- modo TV (tela cheia só com o escritório) -----------------------------
@@ -137,7 +202,7 @@ export function initOfficeUI(opts) {
     toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
   }
   function closeSheets(except) {
-    for (const s of [card, score, lookSheet]) if (s !== except) s.classList.remove('open');
+    for (const s of [card, score, lookSheet, themeSheet, presetSheet, petSheet]) if (s !== except) s.classList.remove('open');
   }
 
   // ---- popover do agente ------------------------------------------------------
@@ -407,6 +472,8 @@ export function initOfficeUI(opts) {
   return {
     getDayPhase,
     getTheme,
+    getPreset,
+    getPet,
     openCard: (id) => { cardAgentId = id; closeSheets(card); renderCard(); card.classList.add('open'); },
   };
 }
