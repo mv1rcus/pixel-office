@@ -1,0 +1,14 @@
+{
+  "layouts": [
+    {
+      "file": "nave-espacial.json",
+      "name": "Nave espacial",
+      "desc": "escritório no espaço: 3 salas, neon e fliperama, com o preset espaco"
+    },
+    {
+      "file": "garagem-startup.json",
+      "name": "Garagem startup",
+      "desc": "2 salas enxutas e direto ao ponto, com o preset startup"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Nave espacial",
+  "rooms": [
+    { "id": "comando", "name": "Comando", "color": "#3a4a7a" },
+    { "id": "engenharia", "name": "Engenharia", "color": "#7a3a4a" },
+    { "id": "recreio", "name": "Recreio", "color": "#4a3a7a", "kind": "games" }
+  ],
+  "objects": [
+    { "id": "n1", "type": "neon", "x": 15, "y": 7.5 },
+    { "id": "n2", "type": "neon", "x": 20, "y": 7.5 },
+    { "id": "n3", "type": "arcade", "x": 12.5, "y": 8.6 },
+    { "id": "n4", "type": "pooltable", "x": 16, "y": 8.6 },
+    { "id": "n5", "type": "fridge", "x": 20.5, "y": 8.6 },
+    { "id": "n6", "type": "sofa", "x": 20.5, "y": 12 },
+    { "id": "n7", "type": "plant", "x": 1, "y": 2 },
+    { "id": "n8", "type": "bookshelf", "x": 13, "y": 2 },
+    { "id": "n9", "type": "rug", "x": 5, "y": 10 }
+  ],
+  "preset": "espaco",
+  "pet": "cat:preto",
+  "theme": "auto"
+}

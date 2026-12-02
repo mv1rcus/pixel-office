@@ -27,6 +27,8 @@ E mais:
 - **Festinha de pizza** 🍕: de surpresa, chega uma entrega e quem está de bobeira vai comer junto no corredor.
 - **Comemoração de entrega** 🎉: chuva de confete quando um agente termina uma tarefa.
 - **Sons opcionais** 🔊: teclado, bolinha de sinuca e sininho de tarefa pronta — desligados por padrão, liga no botão.
+- **Compartilhar** 📤: imagem (PNG) ou vídeo de 4s do escritório direto pro WhatsApp, ou baixa o arquivo.
+- **Galeria da comunidade** 🏙: exporte seu escritório em JSON, importe o dos outros e mande o seu por pull request pra pasta [`docs/gallery/`](docs/gallery/).
 
 O escritório é dividido em **salas configuráveis** (ex.: Código, Design, Jogos) — cada agente senta na sala dele. A aparência dos bonecos é gerada do id do agente: tons de pele, 5 cabelos, cores de roupa e acessórios (boné, fone, óculos), tudo procedural. A decoração é sua: **catálogo de 19 objetos** e modo edição com arrastar-e-soltar, direto do celular.
 
@@ -206,7 +208,8 @@ POST `/api/events` com `Authorization: Bearer TOKEN`:
 - [x] pets passeando e dormindo pelo escritório
 - [x] eventos divertidos (pizza de surpresa, confete de tarefa pronta)
 - [x] sons opcionais (teclado, sinuca, sininho) com botão liga/desliga
-- [ ] botão compartilhar (imagem/vídeo curto do escritório)
+- [x] botão compartilhar (imagem/vídeo curto do escritório)
+- [x] galeria da comunidade (exportar/importar layout JSON, pasta gallery/)
 - [ ] mais IAs de código (só as com hook real)
 - [ ] criar agente pela página (lançar sessão num diretório)
 - [ ] histórico de sessões e retomada

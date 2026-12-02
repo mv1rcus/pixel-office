@@ -1,0 +1,20 @@
+{
+  "name": "Garagem startup",
+  "rooms": [
+    { "id": "produto", "name": "Produto", "color": "#4a6a5a" },
+    { "id": "jogos", "name": "Pausa", "color": "#6a4a8a", "kind": "games" }
+  ],
+  "objects": [
+    { "id": "s1", "type": "whiteboard", "x": 1, "y": 2 },
+    { "id": "s2", "type": "plant", "x": 10, "y": 2 },
+    { "id": "s3", "type": "coffeemachine", "x": 13, "y": 2 },
+    { "id": "s4", "type": "rug", "x": 4, "y": 6 },
+    { "id": "s5", "type": "foosball", "x": 14, "y": 8.6 },
+    { "id": "s6", "type": "puff", "x": 17.5, "y": 8.6 },
+    { "id": "s7", "type": "tv", "x": 20, "y": 10.4 },
+    { "id": "s8", "type": "sofa", "x": 16, "y": 12 }
+  ],
+  "preset": "startup",
+  "pet": "dog:caramelo",
+  "theme": "auto"
+}

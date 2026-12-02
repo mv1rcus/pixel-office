@@ -1,5 +1,5 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=6';
-import { initOfficeUI } from './ui.js?v=6';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=7';
+import { initOfficeUI } from './ui.js?v=7';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -239,6 +239,22 @@ const ui = initOfficeUI({
   editActive: () => editMode,
   dayPhaseBase: () => { const d = new Date(); return (d.getHours() * 60 + d.getMinutes()) / 1440; },
   refit: fit,
+  applyLayout: async ({ rooms, objects }) => { // import da galeria/arquivo
+    if (!token) return 'pra aplicar um escritório aqui precisa do token na URL';
+    if (rooms) {
+      const r = await fetch(`/api/rooms?token=${encodeURIComponent(token)}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rooms }),
+      });
+      if (!r.ok) return 'erro ao salvar salas: ' + (await r.text());
+    }
+    if (objects) {
+      const r = await fetch(`/api/layout?token=${encodeURIComponent(token)}`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ objects }),
+      });
+      if (!r.ok) return 'erro ao salvar objetos: ' + (await r.text());
+    }
+    return null;
+  },
 });
 window.__po = { ui, state: () => state }; // gancho de teste/depuração
 fit();

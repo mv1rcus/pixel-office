@@ -1,6 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=6';
-import { demoStateAt } from './demo-scene.js?v=6';
-import { initOfficeUI } from '../ui.js?v=6';
+import { drawOffice, SCALE } from '../office.js?v=7';
+import { demoStateAt } from './demo-scene.js?v=7';
+import { initOfficeUI } from '../ui.js?v=7';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -26,6 +26,7 @@ window.addEventListener('resize', fit);
 window.addEventListener('orientationchange', fit);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
+let overrideLayout = null; // escritório importado da galeria/arquivo na demo
 const ui = initOfficeUI({
   canvas,
   getState: () => lastState,
@@ -33,6 +34,7 @@ const ui = initOfficeUI({
   // dia completo em 4 min na demo, começando de manhã (dá pra ver o ciclo inteiro)
   dayPhaseBase: () => (0.35 + performance.now() / 240000) % 1,
   refit: fit,
+  applyLayout: async ({ rooms, objects }) => { overrideLayout = { rooms, objects }; return null; },
 });
 fit();
 
@@ -48,6 +50,10 @@ function loop(t) {
   lastState.pet = ui.getPet();
   // na demo a festinha de pizza vem mais cedo e volta sempre (no uso real é surpresa)
   lastState.party = (t % 90000) >= 25000 && (t % 90000) < 70000 ? { type: 'pizza' } : null;
+  if (overrideLayout) {
+    if (overrideLayout.rooms) lastState.rooms = overrideLayout.rooms;
+    if (overrideLayout.objects) lastState.objects = overrideLayout.objects;
+  }
   drawOffice(ctx, lastState, t);
   requestAnimationFrame(loop);
 }

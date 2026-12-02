@@ -18,11 +18,11 @@
 .po-sheet .po-row { font-size: 12px; margin: 4px 0; color: #cfd8ff; }
 .po-sheet .po-row b { color: #e8e8e8; }
 .po-sheet .po-actions { display: flex; gap: 8px; margin-top: 12px; }
-.po-sheet button.po-act {
+.po-sheet button.po-act, .po-sheet label.po-act {
   flex: 1; background: #2e8b57; color: #fff; border: none; font-family: monospace;
   font-size: 13px; padding: 10px; border-radius: 4px; cursor: pointer;
 }
-.po-sheet button.po-act.secondary { background: #23283a; border: 1px solid #3a4160; color: #cfd8ff; }
+.po-sheet button.po-act.secondary, .po-sheet label.po-act.secondary { background: #23283a; border: 1px solid #3a4160; color: #cfd8ff; }
 
 /* placar */
 .po-score-row { margin: 10px 0; font-size: 12px; }
