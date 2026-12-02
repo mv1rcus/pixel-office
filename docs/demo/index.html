@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pixel Office — demo ao vivo</title>
 <style>
   body { margin: 0; background: #12131a; color: #eee; font-family: monospace; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
@@ -10,7 +10,8 @@
   h1 { font-size: 16px; margin: 0 0 4px; }
   p.sub { font-size: 11px; color: #9aa3c0; margin: 0 0 8px; }
   p.sub a { color: #7ec8ff; }
-  canvas { display: block; width: min(1152px, 100vw, calc((100vh - 100px) * 1.7143)); width: min(1152px, 100vw, calc((100dvh - 100px) * 1.7143)); height: auto; aspect-ratio: 1152 / 672; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
+  /* o tamanho visível é calculado em JS (demo.js fit()) — sem depender de min()/dvh/aspect-ratio */
+  canvas { display: block; width: 100%; max-width: 1152px; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
   p.leg { font-size: 10px; color: #666; padding: 6px 12px 16px; text-align: center; }
 </style>
 </head>
@@ -21,6 +22,6 @@
 </header>
 <canvas id="office" width="1152" height="672"></canvas>
 <p class="leg">isto é uma simulação em loop pra você ver como funciona. No uso real, cada boneco é um agente de verdade (Claude, Gemini, Codex, Cursor…) ligado pelos hooks do repo.</p>
-<script type="module" src="./demo.js"></script>
+<script type="module" src="./demo.js?v=3"></script>
 </body>
 </html>
