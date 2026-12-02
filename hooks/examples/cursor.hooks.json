@@ -1,0 +1,13 @@
+{
+  "_comment": "conteudo de .cursor/hooks.json na raiz do projeto (funciona tambem em cloud agents do Cursor, que rodam hooks do repo)",
+  "version": 1,
+  "hooks": {
+    "sessionStart": [{ "command": "node ./hooks/hook.js cursor sessionStart" }],
+    "preToolUse": [{ "command": "node ./hooks/hook.js cursor preToolUse" }],
+    "postToolUse": [{ "command": "node ./hooks/hook.js cursor postToolUse" }],
+    "subagentStart": [{ "command": "node ./hooks/hook.js cursor subagentStart" }],
+    "subagentStop": [{ "command": "node ./hooks/hook.js cursor subagentStop" }],
+    "stop": [{ "command": "node ./hooks/hook.js cursor stop" }],
+    "sessionEnd": [{ "command": "node ./hooks/hook.js cursor sessionEnd" }]
+  }
+}

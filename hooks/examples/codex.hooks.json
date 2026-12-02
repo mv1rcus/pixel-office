@@ -1,0 +1,11 @@
+{
+  "_comment": "trecho de ~/.codex/hooks.json (ou .codex/hooks.json no projeto). Hooks novos precisam ser confiados no /hooks do Codex.",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex SessionStart" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex PreToolUse" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex PostToolUse" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex PermissionRequest" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex Stop" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js codex SessionEnd" }] }]
+  }
+}

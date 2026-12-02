@@ -1,0 +1,176 @@
+# pixel office
+
+> Um escritório em pixel art onde seus agentes de IA viram personagens animados — Claude Code, Gemini CLI, Codex e Cursor, todos no mesmo escritório, direto do navegador (até do celular).
+
+![pixel office animado](docs/assets/office.gif)
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Node 18+](https://img.shields.io/badge/node-18%2B-blue.svg)
+![zero dependencias](https://img.shields.io/badge/depend%C3%AAncias-0-brightgreen.svg)
+[![demo ao vivo](https://img.shields.io/badge/demo-ao%20vivo-purple.svg)](https://mv1rcus.github.io/pixel-office/demo/)
+
+Cada agente senta na sua mesa e trabalha de verdade: **digita** quando está escrevendo código, **lê** quando está pesquisando, mostra **!** quando precisa da sua aprovação e **✓** quando termina. A tela do monitor muda de cor com o status. Agente novo entra pela porta e senta numa mesa livre.
+
+Quando fica **ocioso**, o boneco levanta da mesa e vai se divertir na **sala de jogos** (sinuca, pebolim, fliperama, videogame, ping-pong, sofá) — e volta pro lugar quando o trabalho retoma. Agentes também podem **conversar por balões de fala** (evento `say`).
+
+O escritório é dividido em **salas configuráveis** (ex.: Código, Design, Jogos) — cada agente senta na sala dele. A aparência dos bonecos é gerada do id do agente: tons de pele, 5 cabelos, cores de roupa e acessórios (boné, fone, óculos), tudo procedural. A decoração é sua: **catálogo de 19 objetos** e modo edição com arrastar-e-soltar, direto do celular.
+
+Inspirado no [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) (MIT), mas feito do zero para ser **multi-IA desde o primeiro dia** e com **arte 100% procedural** (nenhum asset copiado, zero problema de licença).
+
+## Demo ao vivo (sem configurar nada)
+
+**👉 [mv1rcus.github.io/pixel-office/demo/](https://mv1rcus.github.io/pixel-office/demo/)**
+
+A pasta [`docs/demo/`](docs/demo/) é uma simulação 100% client-side com agentes falsos de vários tipos trabalhando, pedindo aprovação, conversando e indo jogar — pra entender o conceito em 10 segundos.
+
+No seu fork: Settings → Pages → *Deploy from a branch* → pasta **`/docs`** → sua demo fica em `https://SEU_USUARIO.github.io/pixel-office/demo/`.
+
+## IAs suportadas
+
+| IA | Como conecta | Status |
+|---|---|---|
+| Claude Code | hooks em `~/.claude/settings.json` | ✅ completo |
+| Gemini CLI | hooks em `~/.gemini/settings.json` | ✅ completo |
+| Codex CLI (ChatGPT) | `.codex/hooks.json` | ✅ completo |
+| Cursor | `.cursor/hooks.json` (funciona até em cloud agents) | ✅ completo |
+| Chat web (ChatGPT/Grok/Gemini site) | não expõe eventos de agente | ❌ sem suporte |
+
+Adicionar uma nova IA = ensinar o hook dela a mandar um POST. Ver [Formato do evento](#formato-do-evento).
+
+## Salas
+
+Até 4 salas, cada uma com 2 mesas. Dois jeitos de configurar:
+
+1. **Pela página**: botão `⚙ salas` (funciona no celular) — adicionar, remover, renomear e trocar a cor de cada sala. Salva no servidor e todo mundo vendo a página recebe na hora.
+2. **Por arquivo**: copie `rooms.json.example` para `rooms.json` e edite (id, nome, cor). O servidor lê ao iniciar.
+
+Uma sala pode ser marcada como `"kind": "games"` — ela vira a **sala de jogos**: sem mesas, e pra lá que os agentes ociosos vão se divertir. Ninguém trabalha sentado nela.
+
+Para mandar um agente para uma sala, use a variável `OFFICE_ROOM` no ambiente onde o CLI roda (ou o campo `room` no evento):
+
+```bash
+export OFFICE_ROOM=design   # ids do rooms.json; sala desconhecida cai na primeira
+```
+
+## Objetos e modo edição
+
+Botão `✏️ editar` na página: catálogo com 19 objetos procedurais — cadeira, **cadeira gamer**, planta, estante, impressora, bebedouro, quadro-branco, quadro, tapete, sofá, puff, geladeira, máquina de café, sinuca, pebolim, fliperama, TV, ping-pong e neon. Toque no objeto, toque no lugar; arraste pra mover; apague o selecionado. Salva no servidor (`layout.json`) e sincroniza com todo mundo na hora.
+
+## Agentes conversando (balões)
+
+Sempre visível na demo. No uso real, o escritório **não inventa conversa**: balões só aparecem quando um evento `say` chega — o que cada IA consegue mandar de verdade:
+
+| IA | Balão com as palavras reais do agente | Como |
+|---|---|---|
+| Claude Code | ✅ | hook `Stop` recebe `transcript_path` — [`hooks/examples/claude-say-stop.js`](hooks/examples/claude-say-stop.js) lê a última mensagem do assistente e posta |
+| Codex CLI | ✅ | `notify` no `config.toml` recebe JSON com `last-assistant-message` — [`hooks/examples/codex-say-notify.js`](hooks/examples/codex-say-notify.js) |
+| Gemini CLI | ⚠️ manual | hooks cobrem ferramentas/sessão; balão via `say` manual (abaixo) |
+| Cursor | ⚠️ manual | idem |
+
+Envio manual (ou por orquestradores tipo tmux/CI):
+
+```bash
+curl -X POST $OFFICE_URL/api/events -H "Authorization: Bearer $OFFICE_TOKEN" \
+  -H 'content-type: application/json' \
+  -d '{"provider":"claude","sessionId":"abc123","kind":"say","message":"revisando seu PR"}'
+# ou: OFFICE_SAY="terminei!" node hooks/hook.js claude say
+```
+
+O balão fica ~6s sobre a cabeça do agente, na mesa ou na sala de jogos.
+
+## Como funciona
+
+```
+Claude Code ─┐
+Gemini CLI  ─┤  hooks (HTTP POST /api/events)
+Codex CLI   ─┤          │
+Cursor      ─┘          ▼
+                pixel-office server (Node, zero deps)
+                        │  SSE /api/stream
+                        ▼
+               página web (canvas, mobile-first)
+```
+
+Cada CLI de IA tem um sistema de **hooks**: scripts que rodam em eventos do agente (início de sessão, uso de ferramenta, pedido de permissão, fim do turno). O hook universal [`hooks/hook.js`](hooks/hook.js) normaliza o evento e manda pro servidor, que transmite o estado pra página em tempo real.
+
+## Rodando
+
+Requisito: Node.js 18+. Nenhuma dependência pra instalar.
+
+```bash
+npm start
+# imprime: pixel-office on http://0.0.0.0:8787/?token=SEU_TOKEN
+```
+
+Abra a URL no navegador (celular incluso, dá pra adicionar à tela de início como app). O `token` é obrigatório para ver e para os hooks postarem — trate a URL como segredo.
+
+### Ligando cada IA
+
+No ambiente onde o CLI roda:
+
+```bash
+export OFFICE_URL=http://SEU_SERVIDOR:8787
+export OFFICE_TOKEN=SEU_TOKEN
+```
+
+Depois copie o exemplo pronto de [`hooks/examples/`](hooks/examples/) para a config de cada CLI:
+
+| IA | Destino |
+|---|---|
+| Claude Code | `~/.claude/settings.json` |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Codex | `~/.codex/hooks.json` (aprove em `/hooks` depois) |
+| Cursor | `.cursor/hooks.json` na raiz do projeto |
+
+### Sem PC (só celular)
+
+Os CLIs rodam no **GitHub Codespaces** (grátis, no navegador) ou em **Cursor Cloud Agents** (que executam os hooks do próprio repo). O servidor fica num free tier qualquer (Oracle Cloud, Render, Fly). O escritório abre no Safari do iPhone.
+
+## Estrutura
+
+```
+server/index.js        servidor HTTP + SSE + estado dos agentes
+docs/                  página web (também é o site do GitHub Pages)
+docs/office.js         desenho do escritório e dos personagens (puro, testável)
+docs/app.js            ligação navegador: SSE -> canvas
+docs/index.html        página mobile-first
+docs/demo/             demo estática com agentes simulados (a fonte do GIF acima)
+docs/assets/           GIF e imagem do README
+hooks/hook.js          hook universal: node hook.js <provider> <evento>
+hooks/examples/        configs prontas para cada CLI + exemplos de balão (say)
+rooms.json.example     exemplo de configuração de salas
+test/render.js         renderiza o escritório headless (npm run render-test)
+test/gif.js            gera o GIF animado do README (node test/gif.js)
+```
+
+## Formato do evento
+
+POST `/api/events` com `Authorization: Bearer TOKEN`:
+
+```json
+{ "provider": "nome-da-ia", "sessionId": "id", "kind": "toolStart", "tool": "Write", "category": "write", "room": "codigo" }
+```
+
+`kind`: `sessionStart` · `toolStart` · `toolEnd` · `turnEnd` · `permissionRequest` · `sessionEnd` · `subagentStart` · `subagentEnd` · `progress` · `error` · `say`
+`category`: `read` (lendo) · `run` (rodando comando) · `write` (digitando)
+`message`: texto do balão (só no `say`, até 120 caracteres)
+
+## Roadmap
+
+- [x] salas configuráveis (editor na página + rooms.json)
+- [x] sala de jogos com agentes ociosos indo se divertir
+- [x] catálogo de objetos pra decorar (19 itens) com modo edição touch
+- [x] balões de fala (evento `say`, com palavras reais no Claude e no Codex)
+- [x] demo estática pro GitHub Pages
+- [ ] personalizar personagens manualmente (hoje são gerados do id)
+- [ ] criar agente pela página (lançar sessão num diretório)
+- [ ] histórico de sessões e retomada
+- [ ] deploy 1-clique (Render/Fly/Cloudflare)
+
+## English summary
+
+A pixel-art office where your AI CLI agents (Claude Code, Gemini CLI, Codex, Cursor) become animated characters, live in the browser (works on phones). Hooks report what each agent is doing; idle agents get up and go play in the games room (pool, foosball, arcade, TV); speech bubbles come from real agent output (Claude transcript hook, Codex notify) or the `say` API. Zero dependencies, Node 18+, all art procedural (MIT). Try the [live demo](https://mv1rcus.github.io/pixel-office/demo/) — no setup needed. Docs above are in Portuguese; each CLI hook example in [`hooks/examples/`](hooks/examples/) is self-explanatory.
+
+## Licença e créditos
+
+[MIT](LICENSE). Ideia inspirada pelo [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) de Pablo De Lucca (MIT) — este projeto não copia código nem assets: toda a arte é desenhada por código.

@@ -1,0 +1,11 @@
+{
+  "_comment": "trecho de ~/.claude/settings.json (ou .claude/settings.json no projeto). Ajuste o caminho do hook.js e exporte OFFICE_URL/OFFICE_TOKEN no ambiente.",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude SessionStart" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude PreToolUse" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude PostToolUse" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude PermissionRequest" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude Stop" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js claude SessionEnd" }] }]
+  }
+}

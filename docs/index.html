@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>pixel office</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #14161c; color: #e8e8e8; font-family: monospace; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+  header { width: 100%; max-width: 1152px; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px 4px; box-sizing: border-box; gap: 8px; }
+  h1 { font-size: 14px; margin: 0; letter-spacing: 1px; flex: 1; }
+  #count { font-size: 12px; color: #9fb8ff; }
+  #count::before { content: 'agentes: '; color: #888; }
+  #rooms-btn { background: #23283a; color: #cfd8ff; border: 1px solid #3a4160; font-family: monospace; font-size: 12px; padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+  canvas { width: 100%; max-width: 1152px; image-rendering: pixelated; background: #000; touch-action: manipulation; }
+  #hint { font-size: 11px; color: #888; padding: 6px 12px 20px; }
+  #panel { position: fixed; inset: auto 0 0 0; background: #1c2030; border-top: 1px solid #3a4160; padding: 14px; display: none; max-height: 70vh; overflow-y: auto; z-index: 10; }
+  #panel.open { display: block; }
+  #panel h2 { font-size: 13px; margin: 0 0 10px; }
+  .room-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .room-row input[type=color] { width: 36px; height: 32px; border: none; background: none; padding: 0; }
+  .room-row input[type=text] { flex: 1; background: #14161c; color: #e8e8e8; border: 1px solid #3a4160; font-family: monospace; font-size: 13px; padding: 6px 8px; border-radius: 4px; }
+  .room-row .del { background: none; border: none; color: #ff8080; font-size: 16px; cursor: pointer; padding: 4px 8px; }
+  #panel .actions { display: flex; gap: 8px; margin-top: 12px; }
+  #panel button.act { flex: 1; background: #2e8b57; color: #fff; border: none; font-family: monospace; font-size: 13px; padding: 10px; border-radius: 4px; cursor: pointer; }
+  #panel button.act.secondary { background: #23283a; border: 1px solid #3a4160; color: #cfd8ff; }
+  #panel button:disabled { opacity: .4; }
+  #save-msg { font-size: 11px; color: #7ee2a8; margin-top: 8px; min-height: 14px; }
+  #catalog { position: fixed; inset: auto 0 0 0; background: #1c2030; border-top: 1px solid #3a4160; padding: 10px 12px; display: none; z-index: 10; }
+  #catalog.open { display: block; }
+  #catalog-items { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; -webkit-overflow-scrolling: touch; }
+  #catalog-items button { flex: 0 0 auto; background: #23283a; color: #cfd8ff; border: 1px solid #3a4160; font-family: monospace; font-size: 12px; padding: 8px 10px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+  #catalog-items button.selected { background: #2e8b57; color: #fff; border-color: #2e8b57; }
+  #catalog .actions { display: flex; gap: 8px; }
+  #catalog button.act { flex: 1; background: #2e8b57; color: #fff; border: none; font-family: monospace; font-size: 13px; padding: 10px; border-radius: 4px; cursor: pointer; }
+  #catalog button.act.secondary { background: #23283a; border: 1px solid #3a4160; color: #cfd8ff; }
+  #edit-hint { font-size: 10px; color: #888; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>pixel office</h1>
+  <span id="count">0</span>
+  <button id="edit-btn" type="button">✏️ editar</button>
+  <button id="rooms-btn" type="button">⚙ salas</button>
+</header>
+<canvas id="office"></canvas>
+<div id="hint"></div>
+<div id="catalog">
+  <div id="catalog-items"></div>
+  <div class="actions">
+    <button id="del-obj" type="button" class="act secondary" disabled>apagar selecionado</button>
+    <button id="done-edit" type="button" class="act">concluir</button>
+  </div>
+  <div id="edit-hint">toque num objeto do catálogo e depois toque no escritório pra posicionar. Arraste pra mover.</div>
+</div>
+<div id="panel">
+  <h2>salas (máx. 4)</h2>
+  <div id="room-list"></div>
+  <div class="actions">
+    <button id="add-room" type="button" class="act secondary">+ adicionar</button>
+    <button id="save-rooms" type="button" class="act">salvar</button>
+    <button id="close-panel" type="button" class="act secondary">fechar</button>
+  </div>
+  <div id="save-msg"></div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

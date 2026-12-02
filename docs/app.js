@@ -1,0 +1,216 @@
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js';
+
+const canvas = document.getElementById('office');
+const ctx = canvas.getContext('2d');
+canvas.width = COLS * TILE * SCALE;
+canvas.height = ROWS * TILE * SCALE;
+ctx.imageSmoothingEnabled = false;
+
+const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('po_token') || '';
+if (token) localStorage.setItem('po_token', token);
+
+let state = { agents: [], rooms: null };
+const walkStart = new Map();
+
+function setState(d) {
+  const now = performance.now();
+  const list = d.agents || [];
+  for (const a of list) {
+    if (a.status === 'walk' && !walkStart.has(a.id)) walkStart.set(a.id, now);
+    a.walkStart = walkStart.get(a.id);
+    if (a.sayTtl != null) { a.sayUntil = now + a.sayTtl; delete a.sayTtl; }
+  }
+  for (const id of [...walkStart.keys()]) if (!list.find(a => a.id === id)) walkStart.delete(id);
+  state = { agents: list, rooms: d.rooms || null, objects: d.objects || [] };
+  document.getElementById('count').textContent = list.length;
+}
+
+if (token) {
+  const es = new EventSource(`/api/stream?token=${encodeURIComponent(token)}`);
+  es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.type === 'state') setState(d); };
+  es.onerror = () => { document.getElementById('hint').textContent = 'conexão perdida, tentando de novo...'; };
+} else {
+  document.getElementById('hint').textContent = 'Abra com ?token=... (o servidor imprime a URL ao iniciar).';
+}
+
+// ---- layout edit mode --------------------------------------------------------
+const catalog = document.getElementById('catalog');
+const catalogItems = document.getElementById('catalog-items');
+let editMode = false;
+let placingType = null;
+let selectedId = null;
+let dragObj = null;
+let saveTimer = null;
+
+const canvasEl = document.getElementById('office');
+
+function tileFromEvent(e) {
+  const rect = canvasEl.getBoundingClientRect();
+  return {
+    x: Math.floor((e.clientX - rect.left) / rect.width * COLS),
+    y: Math.floor((e.clientY - rect.top) / rect.height * ROWS),
+  };
+}
+
+function objAt(tx, ty) {
+  // topmost object whose footprint contains the tile
+  for (let i = state.objects.length - 1; i >= 0; i--) {
+    const o = state.objects[i];
+    const def = OBJECT_CATALOG[o.type];
+    if (def && tx >= o.x && tx < o.x + def.w && ty >= o.y && ty < o.y + def.h) return o;
+  }
+  return null;
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await fetch(`/api/layout?token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ objects: state.objects }),
+      });
+    } catch {}
+  }, 300);
+}
+
+function renderCatalog() {
+  catalogItems.innerHTML = '';
+  for (const [type, def] of Object.entries(OBJECT_CATALOG)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = def.name;
+    b.className = placingType === type ? 'selected' : '';
+    b.onclick = () => { placingType = placingType === type ? null : type; selectedId = null; renderCatalog(); };
+    catalogItems.append(b);
+  }
+  document.getElementById('del-obj').disabled = !selectedId;
+}
+
+document.getElementById('edit-btn').onclick = () => {
+  editMode = true; placingType = null; selectedId = null;
+  renderCatalog();
+  catalog.classList.add('open');
+  panel.classList.remove('open');
+};
+document.getElementById('done-edit').onclick = () => {
+  editMode = false; placingType = null; selectedId = null; dragObj = null;
+  catalog.classList.remove('open');
+};
+document.getElementById('del-obj').onclick = () => {
+  if (!selectedId) return;
+  state.objects = state.objects.filter(o => o.id !== selectedId);
+  selectedId = null;
+  renderCatalog();
+  scheduleSave();
+};
+
+canvasEl.addEventListener('pointerdown', (e) => {
+  if (!editMode) return;
+  const { x, y } = tileFromEvent(e);
+  if (placingType) {
+    const def = OBJECT_CATALOG[placingType];
+    const nx = Math.max(0, Math.min(COLS - def.w, x));
+    const ny = Math.max(2, Math.min(ROWS - def.h, y));
+    const o = { id: `o${Date.now()}`, type: placingType, x: nx, y: ny };
+    state.objects.push(o);
+    selectedId = o.id;
+    renderCatalog();
+    scheduleSave();
+    return;
+  }
+  const hit = objAt(x, y);
+  selectedId = hit ? hit.id : null;
+  dragObj = hit || null;
+  renderCatalog();
+});
+canvasEl.addEventListener('pointermove', (e) => {
+  if (!editMode || !dragObj) return;
+  const { x, y } = tileFromEvent(e);
+  const def = OBJECT_CATALOG[dragObj.type];
+  dragObj.x = Math.max(0, Math.min(COLS - def.w, x));
+  dragObj.y = Math.max(2, Math.min(ROWS - def.h, y));
+});
+canvasEl.addEventListener('pointerup', () => {
+  if (dragObj) { dragObj = null; scheduleSave(); }
+});
+
+// ---- room editor -----------------------------------------------------------
+const panel = document.getElementById('panel');
+const roomList = document.getElementById('room-list');
+let draft = null; // rooms being edited
+
+function currentRooms() { return state.rooms && state.rooms.length ? state.rooms : DEFAULT_ROOMS; }
+
+function renderEditor() {
+  roomList.innerHTML = '';
+  draft.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'room-row';
+    const color = document.createElement('input');
+    color.type = 'color'; color.value = r.color;
+    color.oninput = () => { r.color = color.value; };
+    const name = document.createElement('input');
+    name.type = 'text'; name.value = r.name; name.maxLength = 24; name.placeholder = 'nome da sala';
+    name.oninput = () => { r.name = name.value; };
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+    del.disabled = draft.length <= 1;
+    del.onclick = () => { draft.splice(i, 1); renderEditor(); };
+    row.append(color, name, del);
+    roomList.append(row);
+  });
+  document.getElementById('add-room').disabled = draft.length >= 4;
+}
+
+document.getElementById('rooms-btn').onclick = () => {
+  draft = currentRooms().map(r => ({ ...r }));
+  renderEditor();
+  document.getElementById('save-msg').textContent = '';
+  panel.classList.add('open');
+};
+document.getElementById('close-panel').onclick = () => panel.classList.remove('open');
+document.getElementById('add-room').onclick = () => {
+  if (draft.length >= 4) return;
+  draft.push({ id: `sala${draft.length + 1}`, name: `Sala ${draft.length + 1}`, color: '#5a6b8a' });
+  renderEditor();
+};
+document.getElementById('save-rooms').onclick = async () => {
+  const msg = document.getElementById('save-msg');
+  try {
+    const res = await fetch(`/api/rooms?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rooms: draft }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    msg.textContent = 'salvo!';
+    setTimeout(() => panel.classList.remove('open'), 500);
+  } catch (e) { msg.textContent = 'erro ao salvar: ' + e.message; }
+};
+
+function drawEditOverlay() {
+  if (!editMode) return;
+  ctx.strokeStyle = 'rgba(255,255,255,.12)';  // grid
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x * TILE, 2 * TILE); ctx.lineTo(x * TILE, ROWS * TILE); ctx.stroke(); }
+  for (let y = 2; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0, y * TILE); ctx.lineTo(COLS * TILE, y * TILE); ctx.stroke(); }
+  if (selectedId) {
+    const o = state.objects.find(o => o.id === selectedId);
+    if (o) {
+      const def = OBJECT_CATALOG[o.type];
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(o.x * TILE - 1, o.y * TILE - 1, def.w * TILE + 2, def.h * TILE + 2);
+      ctx.lineWidth = 1;
+    }
+  }
+}
+
+function loop(t) {
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  drawOffice(ctx, state, t);
+  drawEditOverlay();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

@@ -1,0 +1,4 @@
+node_modules/
+server/.office-token
+rooms.json
+layout.json

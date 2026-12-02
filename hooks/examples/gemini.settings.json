@@ -1,0 +1,11 @@
+{
+  "_comment": "trecho de ~/.gemini/settings.json (ou .gemini/settings.json no projeto)",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini SessionStart" }] }],
+    "BeforeTool": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini BeforeTool" }] }],
+    "AfterTool": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini AfterTool" }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini Notification" }] }],
+    "AfterAgent": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini AfterAgent" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node ~/pixel-office/hooks/hook.js gemini SessionEnd" }] }]
+  }
+}

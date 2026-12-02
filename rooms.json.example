@@ -1,0 +1,8 @@
+{
+  "rooms": [
+    { "id": "geral", "name": "Geral", "color": "#5a6b8a" },
+    { "id": "codigo", "name": "Código", "color": "#40618a" },
+    { "id": "design", "name": "Design", "color": "#8a4061" },
+    { "id": "jogos", "name": "Jogos", "color": "#6a4a8a", "kind": "games" }
+  ]
+}
