@@ -1,6 +1,6 @@
 # pixel office
 
-> Um escritório em pixel art onde seus agentes de IA viram personagens animados — Claude Code, Gemini CLI, Codex e Cursor, todos no mesmo escritório, direto do navegador (até do celular).
+> Um escritório em pixel art onde seus agentes de IA viram personagens animados — Claude Code, Gemini CLI, Codex, Cursor, Qwen Code e Copilot CLI, todos no mesmo escritório, direto do navegador (até do celular).
 
 ![pixel office animado](docs/assets/office.gif)
 
@@ -50,7 +50,12 @@ No seu fork: Settings → Pages → *Deploy from a branch* → pasta **`/docs`**
 | Gemini CLI | hooks em `~/.gemini/settings.json` | ✅ completo |
 | Codex CLI (ChatGPT) | `.codex/hooks.json` | ✅ completo |
 | Cursor | `.cursor/hooks.json` (funciona até em cloud agents) | ✅ completo |
+| Qwen Code | hooks em `~/.qwen/settings.json` (mesmo formato do Claude) | ✅ completo |
+| Copilot CLI (GitHub) | `~/.copilot/hooks/pixel-office.json` | ✅ completo |
 | Chat web (ChatGPT/Grok/Gemini site) | não expõe eventos de agente | ❌ sem suporte |
+| Aider | sem hooks de ciclo de vida (issue Aider-AI/aider#2045) | ❌ sem suporte |
+| Goose | ferramentas via MCP; o agente não emite ciclo de vida | ❌ sem suporte |
+| OpenCode | só via plugin JS dedicado (não implementado) | ❌ sem suporte |
 
 Adicionar uma nova IA = ensinar o hook dela a mandar um POST. Ver [Formato do evento](#formato-do-evento).
 
@@ -60,7 +65,7 @@ Adicionar uma nova IA = ensinar o hook dela a mandar um POST. Ver [Formato do ev
 npx github:mv1rcus/pixel-office
 ```
 
-O comando pergunta a URL do servidor e o token e **grava os hooks nas configs das IAs que você tiver** (Claude Code, Gemini CLI, Codex, Cursor), sem apagar nada do que já existe. Rodar de novo só atualiza as entradas do pixel-office. Também funciona não-interativo: `npx github:mv1rcus/pixel-office --url http://SEU_SERVIDOR:8787 --token SEU_TOKEN --all --yes`.
+O comando pergunta a URL do servidor e o token e **grava os hooks nas configs das IAs que você tiver** (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI), sem apagar nada do que já existe. Rodar de novo só atualiza as entradas do pixel-office. Também funciona não-interativo: `npx github:mv1rcus/pixel-office --url http://SEU_SERVIDOR:8787 --token SEU_TOKEN --all --yes`.
 
 Prefere configurar na mão? Ver [Ligando cada IA](#ligando-cada-ia).
 
@@ -93,6 +98,8 @@ Sempre visível na demo. No uso real, o escritório **não inventa conversa**: b
 | Codex CLI | ✅ | `notify` no `config.toml` recebe JSON com `last-assistant-message` — [`hooks/examples/codex-say-notify.js`](hooks/examples/codex-say-notify.js) |
 | Gemini CLI | ⚠️ manual | hooks cobrem ferramentas/sessão; balão via `say` manual (abaixo) |
 | Cursor | ⚠️ manual | idem |
+| Qwen Code | ⚠️ manual | idem |
+| Copilot CLI | ⚠️ manual | idem |
 
 Envio manual (ou por orquestradores tipo tmux/CI):
 
@@ -109,9 +116,11 @@ O balão fica ~6s sobre a cabeça do agente, na mesa ou na sala de jogos.
 
 ```
 Claude Code ─┐
-Gemini CLI  ─┤  hooks (HTTP POST /api/events)
-Codex CLI   ─┤          │
-Cursor      ─┘          ▼
+Gemini CLI  ─┤
+Codex CLI   ─┤  hooks (HTTP POST /api/events)
+Cursor      ─┤          │
+Qwen Code   ─┤
+Copilot CLI ─┘          ▼
                 pixel-office server (Node, zero deps)
                         │  SSE /api/stream
                         ▼
@@ -148,6 +157,8 @@ Depois copie o exemplo pronto de [`hooks/examples/`](hooks/examples/) para a con
 | Gemini CLI | `~/.gemini/settings.json` |
 | Codex | `~/.codex/hooks.json` (aprove em `/hooks` depois) |
 | Cursor | `.cursor/hooks.json` na raiz do projeto |
+| Qwen Code | `~/.qwen/settings.json` |
+| Copilot CLI | `~/.copilot/hooks/pixel-office.json` |
 
 ### Sem PC (só celular)
 
@@ -210,14 +221,14 @@ POST `/api/events` com `Authorization: Bearer TOKEN`:
 - [x] sons opcionais (teclado, sinuca, sininho) com botão liga/desliga
 - [x] botão compartilhar (imagem/vídeo curto do escritório)
 - [x] galeria da comunidade (exportar/importar layout JSON, pasta gallery/)
-- [ ] mais IAs de código (só as com hook real)
+- [x] mais IAs de código (só as com hook real: Qwen Code e Copilot CLI; Aider/Goose/OpenCode ficaram de fora por não ter hook real)
 - [ ] criar agente pela página (lançar sessão num diretório)
 - [ ] histórico de sessões e retomada
 - [ ] deploy 1-clique (Render/Fly/Cloudflare)
 
 ## English summary
 
-A pixel-art office where your AI CLI agents (Claude Code, Gemini CLI, Codex, Cursor) become animated characters, live in the browser (works on phones). Hooks report what each agent is doing; idle agents get up and go play in the games room (pool, foosball, arcade, TV); speech bubbles come from real agent output (Claude transcript hook, Codex notify) or the `say` API. Zero dependencies, Node 18+, all art procedural (MIT). Try the [live demo](https://mv1rcus.github.io/pixel-office/demo/) — no setup needed. Docs above are in Portuguese; each CLI hook example in [`hooks/examples/`](hooks/examples/) is self-explanatory.
+A pixel-art office where your AI CLI agents (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI) become animated characters, live in the browser (works on phones). Hooks report what each agent is doing; idle agents get up and go play in the games room (pool, foosball, arcade, TV); speech bubbles come from real agent output (Claude transcript hook, Codex notify) or the `say` API. Zero dependencies, Node 18+, all art procedural (MIT). Try the [live demo](https://mv1rcus.github.io/pixel-office/demo/) — no setup needed. Docs above are in Portuguese; each CLI hook example in [`hooks/examples/`](hooks/examples/) is self-explanatory.
 
 ## Licença e créditos
 

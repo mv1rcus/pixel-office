@@ -1,0 +1,60 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen SessionStart" }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen PreToolUse" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen PostToolUse" }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen PermissionRequest" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen Stop" }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen SessionEnd" }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen SubagentStart" }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "OFFICE_URL=http://localhost:8787 OFFICE_TOKEN=SEU_TOKEN node \"/caminho/para/pixel-office/hooks/hook.js\" qwen SubagentStop" }
+        ]
+      }
+    ]
+  }
+}

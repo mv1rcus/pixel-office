@@ -5,7 +5,7 @@
 //   npx github:mv1rcus/pixel-office init            (sem clonar nada)
 //   node bin/init.js                                (num clone do repo)
 //
-// Flags: --url <office-url> --token <token> --yes --all --claude --gemini --codex --cursor
+// Flags: --url <office-url> --token <token> --yes --all --claude --gemini --codex --cursor --qwen --copilot
 // Sem flags, pergunta interativamente. Idempotente: rodar de novo só atualiza
 // as entradas do pixel-office, sem tocar no resto das configs.
 import fs from 'node:fs';
@@ -28,12 +28,16 @@ const EVENTS = {
   gemini: ['SessionStart', 'BeforeTool', 'AfterTool', 'Notification', 'AfterAgent', 'SessionEnd'],
   codex:  ['SessionStart', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'SessionEnd', 'SubagentStart', 'SubagentStop'],
   cursor: ['sessionStart', 'preToolUse', 'postToolUse', 'beforeSubmitPrompt', 'stop', 'sessionEnd', 'subagentStart', 'subagentStop'],
+  qwen:   ['SessionStart', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'SessionEnd', 'SubagentStart', 'SubagentStop', 'Notification'],
+  copilot: ['sessionStart', 'preToolUse', 'postToolUse', 'permissionRequest', 'agentStop', 'sessionEnd', 'userPromptSubmitted'],
 };
 const TARGETS = {
   claude: () => path.join(os.homedir(), '.claude', 'settings.json'),
   gemini: () => path.join(os.homedir(), '.gemini', 'settings.json'),
   codex:  () => path.join(os.homedir(), '.codex', 'hooks.json'),
   cursor: () => path.join(process.cwd(), '.cursor', 'hooks.json'), // Cursor: hooks do projeto
+  qwen: () => path.join(os.homedir(), '.qwen', 'settings.json'),
+  copilot: () => path.join(os.homedir(), '.copilot', 'hooks', 'pixel-office.json'), // arquivo próprio por integração
 };
 
 function commandFor(provider, event, url, token) {
@@ -55,7 +59,13 @@ function configure(provider, url, token) {
   cfg.hooks = cfg.hooks || {};
   const cmd = (ev) => commandFor(provider, ev, url, token);
   for (const ev of EVENTS[provider]) {
-    if (provider === 'cursor') {
+    if (provider === 'copilot') {
+      // Copilot CLI: um arquivo .json por integração, campos bash/powershell
+      const arr = (cfg.hooks[ev] || []).filter(e => !isOurs(e));
+      arr.push({ type: 'command', bash: cmd(ev), timeoutSec: 10 });
+      cfg.hooks[ev] = arr;
+      cfg.version = 1;
+    } else if (provider === 'cursor') {
       const arr = (cfg.hooks[ev] || []).filter(e => !isOurs(e));
       arr.push({ command: cmd(ev) });
       cfg.hooks[ev] = arr;
@@ -85,8 +95,9 @@ async function main() {
   let url = opt('--url') || process.env.OFFICE_URL || '';
   let token = opt('--token') || process.env.OFFICE_TOKEN || '';
 
-  const detected = Object.keys(TARGETS).filter(p => fs.existsSync(path.dirname(TARGETS[p]())));
-  let picks = ['claude', 'gemini', 'codex', 'cursor'].filter(p => has(`--${p}`));
+  const detected = Object.keys(TARGETS).filter(p =>
+    fs.existsSync(path.dirname(TARGETS[p]())) || (p === 'copilot' && fs.existsSync(path.join(os.homedir(), '.copilot'))));
+  let picks = ['claude', 'gemini', 'codex', 'cursor', 'qwen', 'copilot'].filter(p => has(`--${p}`));
   const yes = has('--yes') || has('-y');
   if (has('--all')) picks = Object.keys(TARGETS);
 
