@@ -147,18 +147,19 @@ const STAND = [
 ];
 
 function paint(ctx, grid, px, py, pal, opts = {}) {
-  const { frame = 0, status = 'idle', walkFrame = 0 } = opts;
+  const { frame = 0, status = 'idle', walkFrame = 0, lookX = 0 } = opts;
   for (let y = 0; y < grid.length; y++) {
     const row = grid[y];
     for (let x = 0; x < row.length; x++) {
       const key = row[x];
       if (key === '.') continue;
-      let dy = 0;
+      let dy = 0, dx = 0;
+      if (lookX && key === 'e') dx = lookX * PIX; // olhando pro lado (olhos deslocados)
       if (status === 'typing' && key === 'a') dy = (frame + (x < 6 ? 0 : 1)) % 2 === 0 ? -PIX : 0; // arms reach the keyboard, alternating
       if (status === 'reading' && key === 'a') dy = PIX;
       if (status === 'walk' && (y === 10 || y === 11)) { if ((walkFrame + (x < 6 ? 0 : 1)) % 2) continue; } // legs alternate
       ctx.fillStyle = pal[key] || '#f0f';
-      ctx.fillRect(px + x * PIX, py + y * PIX + dy, PIX, PIX);
+      ctx.fillRect(px + x * PIX + dx, py + y * PIX + dy, PIX, PIX);
     }
   }
 }
@@ -664,6 +665,43 @@ const WALK_SPEED = 0.11;      // px/ms (~110 px/s): passo de gente, não dispara
 const WALK_STRIDE = 13;       // px por meio-passo: cadência das pernas e do balanço
 // suaviza o progresso da caminhada: acelera no começo e desacelera no fim
 function easeWalk(p) { return p * p * (3 - 2 * p); }
+const CORNER_MS = 240;        // pausa pra olhar pro lado antes de virar o corredor
+const SIT_MS = 300;           // animação de sentar na cadeira
+const STAND_MS = 300;         // animação de levantar da cadeira
+const GREET_MS = 1500;        // conversinha quando dois bonecos se cruzam
+// cada boneco tem seu ritmo e tamanho de passo (derivados do id, estáveis)
+function agentPace(id) { return 0.85 + (hash('pace' + id) % 40) / 100; }
+function agentStride(id) { return WALK_STRIDE * (0.9 + (hash('stride' + id) % 25) / 100); }
+
+// Linha do tempo da caminhada: trechos andados (com aceleração suave em cada um)
+// intercalados com pausas nas esquinas, quando o boneco olha pro lado antes de virar.
+function buildTimeline(path, speed) {
+  const segs = [];
+  let t = 0, d0 = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 0.5) continue;
+    const dur = Math.max(200, len / speed);
+    segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, len, t0: t, t1: t + dur, d0, look: 0 });
+    t += dur; d0 += len;
+    if (i < path.length - 1) {
+      segs.push({ pause: true, ax: b.x, ay: b.y, bx: b.x, by: b.y, len: 0, t0: t, t1: t + CORNER_MS, d0, look: Math.sign(path[i + 1].x - b.x) || 0 });
+      t += CORNER_MS;
+    }
+  }
+  return { segs, total: t, len: d0 };
+}
+function timelineAt(tl, te) {
+  const segs = tl.segs;
+  if (!segs.length) return null;
+  let s = segs[segs.length - 1];
+  for (const g of segs) { if (te < g.t1) { s = g; break; } }
+  if (s.pause) return { x: s.ax, y: s.ay, look: s.look, dist: s.d0 };
+  const p = Math.min(1, Math.max(0, (te - s.t0) / (s.t1 - s.t0)));
+  const e = easeWalk(p);
+  return { x: s.ax + (s.bx - s.ax) * e, y: s.ay + (s.by - s.ay) * e, look: 0, dist: s.d0 + e * s.len };
+}
 const leisure = new Map();    // id -> {pos:{x,y}, target:{x,y,mode,activity}, since, idleSince, phase}
 
 function deskSeat(laidOut, a) {
@@ -701,19 +739,41 @@ function computeLeisure(a, laidOut, t, idleDelay, snap = false, party = null) {
   if (!L.pos) L.pos = { x: target.x, y: target.y };
   if (!L.target || L.target.x !== target.x || L.target.y !== target.y || L.target.mode !== target.mode) {
     const roomB = target.mode === 'play' ? games : (laidOut.find(r => r.id === a.room) || laidOut[0]);
+    const wasSeated = L.target && L.target.mode === 'seat';
     L.path = routePath(laidOut, { ...L.pos }, { x: target.x, y: target.y }, roomB);
-    L.len = pathLen(L.path);
-    L.dur = Math.max(900, Math.min(12000, L.len / WALK_SPEED));
+    L.tl = buildTimeline(L.path, WALK_SPEED * agentPace(a.id));
+    L.stride = agentStride(a.id);
+    L.len = L.tl.len;
+    L.dur = L.tl.total;
     L.target = target;
-    L.since = snap ? t - L.dur * 2 : t;
+    // levantar da cadeira: instante em pé antes de sair andando
+    const standing = wasSeated && target.mode !== 'seat' && !snap;
+    L.standUntil = standing ? t + STAND_MS : 0;
+    L.standPos = standing ? { ...L.pos } : null;
+    L.since = snap ? t - L.dur * 2 : t + (standing ? STAND_MS : 0);
+    L.arrivedAt = null;
+    L.greeted = null;
+    L.hold = null;
   } else if (snap) {
     L.since = t - L.dur * 2;
   }
-  const prog = snap ? 1 : Math.min(1, (t - L.since) / (L.dur || WALK_MS));
-  const eased = easeWalk(prog);
-  L.pos = L.path ? walkPathPos(L.path, eased) : { x: target.x, y: target.y };
-  L.walkDist = L.path ? eased * (L.len || 0) : 0;
-  L.phase = prog < 1 ? 'walk' : target.mode;
+  // conversinha de corredor: outro boneco segurou este pra conversar
+  if (L.hold && t >= L.hold.until) { L.since += L.hold.until - L.hold.t0; L.hold = null; }
+  const te = snap ? L.dur + 1 : Math.max(0, t - L.since);
+  const prog = snap || !(L.dur > 0) ? 1 : Math.min(1, te / L.dur);
+  const st = L.path && L.tl ? timelineAt(L.tl, Math.min(te, L.dur)) : null;
+  if (L.hold) {
+    L.phase = 'greet'; // posição congelada no ponto do encontro
+  } else {
+    L.pos = st ? { x: st.x, y: st.y } : { x: target.x, y: target.y };
+    L.walkDist = st ? st.dist : 0;
+    L.look = st ? st.look : 0;
+    const prevPhase = L.phase;
+    if (t < (L.standUntil || 0)) { L.phase = 'standup'; L.pos = L.standPos || L.pos; }
+    else L.phase = prog < 1 ? 'walk' : target.mode;
+    // acabou de chegar andando: dispara a animação de sentar
+    if (prog >= 1 && prevPhase === 'walk' && L.arrivedAt == null) L.arrivedAt = t;
+  }
   return L;
 }
 
@@ -961,7 +1021,7 @@ export function agentPositions(state, t) {
   for (const a of agents) {
     if (a.status === 'walk') continue;
     const L = computeLeisure(a, laidOut, t, idleDelay, false, party);
-    out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, walkDist: L.walkDist || 0, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
+    out.set(a.id, { x: L.pos.x, y: L.pos.y, phase: L.phase, walkDist: L.walkDist || 0, stride: L.stride, look: L.look || 0, greetDir: L.greetDir || 0, standLeft: L.standUntil ? Math.max(0, L.standUntil - t) : 0, sitP: (L.arrivedAt != null && L.target && L.target.mode === 'seat' && t - L.arrivedAt < SIT_MS) ? (t - L.arrivedAt) / SIT_MS : null, activity: L.target && L.target.activity, desk: deskPos(laidOut, a), agent: a });
   }
   for (const id of [...leisure.keys()]) if (!agents.find(a => a.id === id)) leisure.delete(id);
   for (const a of agents) {
@@ -971,12 +1031,40 @@ export function agentPositions(state, t) {
     const tx = desk.x * TILE + 8 - 12, ty = desk.y * TILE + 14;
     const roomB = laidOut.find(r => r.id === a.room) || laidOut[0];
     const path = routePath(laidOut, { x: sx, y: sy }, { x: tx, y: ty }, roomB);
-    const len = pathLen(path);
-    const dur = Math.max(1500, len / WALK_SPEED);
-    const prog = Math.min(1, ((t - (a.walkStart || t)) / dur));
-    const eased = easeWalk(prog);
-    const pos = walkPathPos(path, eased);
-    out.set(a.id, { x: pos.x, y: pos.y, phase: 'walkin', walkDist: eased * len, desk, agent: a });
+    const tl = buildTimeline(path, WALK_SPEED * agentPace(a.id));
+    const dur = tl.total || WALK_MS;
+    const te = Math.min(Math.max(0, t - (a.walkStart || t)), dur);
+    const st = timelineAt(tl, te) || { x: tx, y: ty, look: 0, dist: tl.len };
+    out.set(a.id, { x: st.x, y: st.y, phase: 'walkin', walkDist: st.dist, stride: agentStride(a.id), look: st.look || 0, desk, agent: a });
+  }
+
+  // bonecos andando se desviam um do outro e conversam quando se cruzam
+  const walkers = [...out.entries()].filter(([, P]) => P.phase === 'walk' || P.phase === 'walkin');
+  for (let i = 0; i < walkers.length; i++) {
+    for (let j = i + 1; j < walkers.length; j++) {
+      const [idA, A] = walkers[i], [idB, B] = walkers[j];
+      const adx = Math.abs(B.x - A.x), ady = Math.abs(B.y - A.y);
+      if (adx < 16 && ady < 8) {
+        // desvio: cada um cede um pouco pro lado ao passar
+        const k = (1 - adx / 16) * 4;
+        A.oy = (A.oy || 0) - k;
+        B.oy = (B.oy || 0) + k;
+      }
+      // conversinha: dois passeantes próximos param e trocam um balão (uma vez por caminhada)
+      if (adx < 22 && ady < 10 && A.phase === 'walk' && B.phase === 'walk') {
+        const LA = leisure.get(idA), LB = leisure.get(idB);
+        if (LA && LB && !LA.hold && !LB.hold && !(LA.greeted && LA.greeted[idB])) {
+          LA.hold = { t0: t, until: t + GREET_MS };
+          LB.hold = { t0: t, until: t + GREET_MS };
+          LA.greeted = { ...(LA.greeted || {}), [idB]: 1 };
+          LB.greeted = { ...(LB.greeted || {}), [idA]: 1 };
+          LA.greetDir = Math.sign(B.x - A.x) || 1;
+          LB.greetDir = -LA.greetDir;
+          A.phase = 'greet'; B.phase = 'greet';
+          A.greetDir = LA.greetDir; B.greetDir = LB.greetDir;
+        }
+      }
+    }
   }
   return out;
 }
@@ -1248,19 +1336,34 @@ export function drawOffice(ctx, state, t) {
     const pal = characterPalette(a.id);
     const frame = Math.floor(t / 180) + (hash(a.id) % 4);
     if (P.phase === 'seat') {
-      const st = a.status === 'working' ? 'typing' : a.status === 'done' || a.status === 'error' ? 'idle' : a.status;
-      drawSeated(ctx, Math.round(P.x), Math.round(P.y), pal, { frame, status: st });
+      if (P.sitP != null) {
+        // sentando: corpo desce na cadeira numa transição rápida
+        drawStanding(ctx, Math.round(P.x), Math.round(P.y) - Math.round((1 - P.sitP) * 3), pal, { frame, status: 'idle' });
+      } else {
+        const st = a.status === 'working' ? 'typing' : a.status === 'done' || a.status === 'error' ? 'idle' : a.status;
+        drawSeated(ctx, Math.round(P.x), Math.round(P.y), pal, { frame, status: st });
+      }
+    } else if (P.phase === 'standup') {
+      // levantando: corpo sobe da cadeira antes de sair andando
+      const p = 1 - (P.standLeft || 0) / STAND_MS;
+      drawStanding(ctx, Math.round(P.x), Math.round(P.y) - 3 + Math.round(p * 3), pal, { frame, status: 'idle' });
     } else if (P.phase === 'play') {
       const act = P.activity;
       const bob = Math.round(Math.sin(t / 260 + hash(a.id)) * 1.5);
       const armsBusy = act === 'arcade' || act === 'foosball' || act === 'tv';
       drawStanding(ctx, Math.round(P.x), Math.round(P.y) + bob, pal, { frame, status: armsBusy ? 'typing' : 'idle' });
+    } else if (P.phase === 'greet') {
+      // conversinha de corredor: parados, olhando um pro outro, com balão
+      drawStanding(ctx, Math.round(P.x), Math.round(P.y), pal, { frame, status: 'idle', lookX: P.greetDir || 0 });
+      const papo = ['e aí?', 'opa!', 'oi!', 'fala!'];
+      drawSayBubble(ctx, Math.round(P.x) + 12, Math.round(P.y) - 6, papo[hash(a.id + 'papo') % papo.length]);
     } else {
       // pernas e balanço vertical atrelados à distância andada (não ao relógio):
       // o passo acompanha a velocidade, inclusive na aceleração/desaceleração
       const dist = P.walkDist || 0;
-      const bob = Math.floor(dist / (WALK_STRIDE / 2)) % 2 ? -1 : 0;
-      drawStanding(ctx, Math.round(P.x), Math.round(P.y) + bob, pal, { status: 'walk', walkFrame: Math.floor(dist / WALK_STRIDE) });
+      const stride = P.stride || WALK_STRIDE;
+      const bob = Math.floor(dist / (stride / 2)) % 2 ? -1 : 0;
+      drawStanding(ctx, Math.round(P.x + (P.ox || 0)), Math.round(P.y + (P.oy || 0)) + bob, pal, { status: 'walk', walkFrame: Math.floor(dist / stride), lookX: P.look || 0 });
     }
   }
 
