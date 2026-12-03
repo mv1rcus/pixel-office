@@ -3,9 +3,10 @@
 //
 // Uso:
 //   npx github:mv1rcus/pixel-office init            (sem clonar nada)
+//   npx github:mv1rcus/pixel-office start           (sobe o servidor, sem clonar nada)
 //   node bin/init.js                                (num clone do repo)
 //
-// Flags: --url <office-url> --token <token> --yes --all --claude --gemini --codex --cursor --qwen --copilot
+// Flags: --url <office-url> --token <token> --yes --all --claude --gemini --codex --cursor --qwen --copilot --crush --opencode
 // Sem flags, pergunta interativamente. Idempotente: rodar de novo só atualiza
 // as entradas do pixel-office, sem tocar no resto das configs.
 import fs from 'node:fs';
@@ -23,6 +24,13 @@ const has = (f) => args.includes(f);
 const opt = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
 if (has('init')) args.splice(args.indexOf('init'), 1); // `npx ... init` pode passar o arg
 
+// `npx github:mv1rcus/pixel-office start` sobe o servidor direto (um comando só).
+if (has('start')) {
+  await import(path.join(REPO, 'server', 'index.js'));
+  // o servidor segue rodando; não cai no fluxo do instalador
+  await new Promise(() => {});
+}
+
 const EVENTS = {
   claude: ['SessionStart', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'SessionEnd', 'SubagentStart', 'SubagentStop', 'Notification'],
   gemini: ['SessionStart', 'BeforeTool', 'AfterTool', 'Notification', 'AfterAgent', 'SessionEnd'],
@@ -30,6 +38,8 @@ const EVENTS = {
   cursor: ['sessionStart', 'preToolUse', 'postToolUse', 'beforeSubmitPrompt', 'stop', 'sessionEnd', 'subagentStart', 'subagentStop'],
   qwen:   ['SessionStart', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop', 'SessionEnd', 'SubagentStart', 'SubagentStop', 'Notification'],
   copilot: ['sessionStart', 'preToolUse', 'postToolUse', 'permissionRequest', 'agentStop', 'sessionEnd', 'userPromptSubmitted'],
+  crush:  ['SessionStart', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'TurnStart', 'TurnEnd', 'StopFailure', 'SessionEnd'],
+  opencode: [], // plugin JS próprio (hooks/examples/opencode.pixel-office.js)
 };
 const TARGETS = {
   claude: () => path.join(os.homedir(), '.claude', 'settings.json'),
@@ -38,6 +48,8 @@ const TARGETS = {
   cursor: () => path.join(process.cwd(), '.cursor', 'hooks.json'), // Cursor: hooks do projeto
   qwen: () => path.join(os.homedir(), '.qwen', 'settings.json'),
   copilot: () => path.join(os.homedir(), '.copilot', 'hooks', 'pixel-office.json'), // arquivo próprio por integração
+  crush: () => path.join(os.homedir(), '.config', 'crush', 'crush.json'),
+  opencode: () => path.join(os.homedir(), '.config', 'opencode', 'plugins', 'pixel-office.js'),
 };
 
 function commandFor(provider, event, url, token) {
@@ -55,6 +67,15 @@ function isOurs(entry) {
 
 function configure(provider, url, token) {
   const file = TARGETS[provider]();
+  if (provider === 'opencode') {
+    // plugin JS: copia o exemplo com URL/token preenchidos
+    let src = fs.readFileSync(path.join(REPO, 'hooks', 'examples', 'opencode.pixel-office.js'), 'utf8');
+    if (url) src = src.replace("process.env.OFFICE_URL || 'http://localhost:8787'", `process.env.OFFICE_URL || '${url}'`);
+    if (token) src = src.replace("process.env.OFFICE_TOKEN || ''", `process.env.OFFICE_TOKEN || '${token}'`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, src);
+    return file;
+  }
   const cfg = loadJson(file);
   cfg.hooks = cfg.hooks || {};
   const cmd = (ev) => commandFor(provider, ev, url, token);
@@ -70,6 +91,10 @@ function configure(provider, url, token) {
       arr.push({ command: cmd(ev) });
       cfg.hooks[ev] = arr;
       cfg.version = 1;
+    } else if (provider === 'crush') {
+      const arr = (cfg.hooks[ev] || []).filter(e => !isOurs(e));
+      arr.push({ name: 'pixel-office', command: cmd(ev), timeout: 10 });
+      cfg.hooks[ev] = arr;
     } else {
       const arr = (cfg.hooks[ev] || []).filter(e => !isOurs(e));
       arr.push({ hooks: [{ type: 'command', command: cmd(ev) }] });
@@ -97,7 +122,7 @@ async function main() {
 
   const detected = Object.keys(TARGETS).filter(p =>
     fs.existsSync(path.dirname(TARGETS[p]())) || (p === 'copilot' && fs.existsSync(path.join(os.homedir(), '.copilot'))));
-  let picks = ['claude', 'gemini', 'codex', 'cursor', 'qwen', 'copilot'].filter(p => has(`--${p}`));
+  let picks = ['claude', 'gemini', 'codex', 'cursor', 'qwen', 'copilot', 'crush', 'opencode'].filter(p => has(`--${p}`));
   const yes = has('--yes') || has('-y');
   if (has('--all')) picks = Object.keys(TARGETS);
 
@@ -123,6 +148,8 @@ async function main() {
     console.log(`✔ ${p}: hooks gravados em ${file}`);
   }
   console.log('\nPronto! Reinicie os CLIs pra valer. No Codex, aprove os hooks novos em /hooks.');
+  console.log('Aider não tem hook de ciclo de vida; o "esperando sua resposta" dá pra ligar à mão:');
+  console.log('  notifications_command: "node ' + HOOK + ' aider Notification"  (no ~/.aider.conf.yml)');
   if (!token) console.log('⚠ sem token: exporte OFFICE_TOKEN no ambiente ou rode de novo com --token.');
 }
 

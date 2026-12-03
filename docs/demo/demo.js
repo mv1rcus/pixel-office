@@ -1,6 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=9';
-import { demoStateAt } from './demo-scene.js?v=9';
-import { initOfficeUI } from '../ui.js?v=9';
+import { drawOffice, SCALE } from '../office.js?v=10';
+import { demoStateAt } from './demo-scene.js?v=10';
+import { initOfficeUI } from '../ui.js?v=10';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -40,7 +40,13 @@ fit();
 
 let lastState = { agents: [] };
 window.__po = { ui, state: () => lastState }; // gancho de teste/depuração
+// modo econômico: ~12fps (bateria); aba escondida não desenha nada
+let lastDraw = 0;
 function loop(t) {
+  requestAnimationFrame(loop);
+  if (document.hidden) return;
+  if (ui.getSaver() && t - lastDraw < 83) return;
+  lastDraw = t;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.imageSmoothingEnabled = false;
   lastState = demoStateAt(t);
@@ -55,6 +61,5 @@ function loop(t) {
     if (overrideLayout.objects) lastState.objects = overrideLayout.objects;
   }
   drawOffice(ctx, lastState, t);
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

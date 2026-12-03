@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -11,8 +12,16 @@ const PUBLIC = path.join(__dirname, '..', 'docs'); // also the GitHub Pages site
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 
-// Token: from env, or generated once and persisted next to this file.
-const TOKEN_FILE = path.join(__dirname, '.office-token');
+// Data dir: rooms.json, layout.json, history.jsonl and the token file.
+// Running from an npx cache (which can be wiped), fall back to ~/.pixel-office.
+const DATA_DIR = process.env.PIXEL_OFFICE_DATA ||
+  (__dirname.includes(`${path.sep}_npx${path.sep}`) ? path.join(os.homedir(), '.pixel-office') : path.join(__dirname, '..'));
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// Token: from env, or generated once and persisted in the data dir.
+// (instalações antigas guardavam em server/.office-token — respeita se existir)
+const OLD_TOKEN_FILE = path.join(__dirname, '.office-token');
+const TOKEN_FILE = !process.env.OFFICE_TOKEN && fs.existsSync(OLD_TOKEN_FILE) ? OLD_TOKEN_FILE : path.join(DATA_DIR, '.office-token');
 let TOKEN = process.env.OFFICE_TOKEN;
 if (!TOKEN) {
   try { TOKEN = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch {}
@@ -31,7 +40,7 @@ const DEFAULT_ROOMS = [
   { id: 'design', name: 'Design', color: '#8a4061' },
   { id: 'jogos', name: 'Jogos', color: '#6a4a8a', kind: 'games' },
 ];
-const ROOMS_FILE = path.join(__dirname, '..', 'rooms.json');
+const ROOMS_FILE = path.join(DATA_DIR, 'rooms.json');
 let rooms = DEFAULT_ROOMS;
 const roomIds = new Set(rooms.map(r => r.id));
 function setRooms(next) {
@@ -68,7 +77,7 @@ function nextDesk(room) { roomCursors[room] = (roomCursors[room] || 0) + 1; retu
 
 // ---- layout (decorative objects) ------------------------------------------
 // Stored in layout.json; edited from the page. x/y in tiles.
-const LAYOUT_FILE = path.join(__dirname, '..', 'layout.json');
+const LAYOUT_FILE = path.join(DATA_DIR, 'layout.json');
 const FOOTPRINTS = { plant: [2, 2], chair: [2, 2], gamingchair: [2, 2], printer: [2, 2], watercooler: [2, 2], bookshelf: [2, 2], picture: [2, 2], puff: [2, 2], fridge: [2, 2], coffeemachine: [2, 2], arcade: [2, 2], rug: [3, 2], sofa: [3, 2], whiteboard: [3, 2], foosball: [3, 2], tv: [3, 2], neon: [3, 1], pooltable: [4, 2], pingpong: [4, 2] };
 const OBJECT_TYPES = Object.keys(FOOTPRINTS);
 const DEFAULT_OBJECTS = [
@@ -99,14 +108,59 @@ function sanitizeObjects(input) {
 }
 
 // ---- agent state ----------------------------------------------------------
-// agent: { id, provider, label, status, tool, room, desk, born, lastEvent, doneUntil }
+// agent: { id, provider, label, status, tool, room, desk, born, lastEvent, doneUntil, stats }
 const agents = new Map();
 const clients = new Set();
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // drop agents with no sessionEnd after 30min silent
 
+// ---- session history (stats survive the session ending) --------------------
+// One JSON line per finished session in history.jsonl (data dir).
+const HISTORY_FILE = path.join(DATA_DIR, 'history.jsonl');
+const HISTORY_KEEP_DAYS = 90;
+const WORK_STATUSES = new Set(['typing', 'reading', 'running', 'working']);
+function trackTime(a) {
+  const now = Date.now();
+  if (!a.stats) return;
+  if (WORK_STATUSES.has(a.status)) a.stats.workMs += now - a.statusSince;
+  else if (a.status === 'waiting') a.stats.blockedMs += now - a.statusSince;
+}
+function archiveSession(a, reason) {
+  trackTime(a);
+  const rec = {
+    date: new Date(a.born).toLocaleDateString('sv'),
+    endDate: new Date().toLocaleDateString('sv'),
+    id: a.id, provider: a.provider, label: a.label, room: a.room,
+    start: a.born, end: Date.now(), reason,
+    workMs: Math.round(a.stats.workMs), blockedMs: Math.round(a.stats.blockedMs),
+    tasks: a.stats.tasks, tools: a.stats.tools,
+  };
+  try {
+    fs.appendFileSync(HISTORY_FILE, JSON.stringify(rec) + '\n');
+    // prune: reescreve só com registros recentes, 1x por dia
+    const cutoff = Date.now() - HISTORY_KEEP_DAYS * 86400000;
+    if (!archiveSession.pruned || Date.now() - archiveSession.pruned > 86400000) {
+      archiveSession.pruned = Date.now();
+      const keep = fs.readFileSync(HISTORY_FILE, 'utf8').split('\n').filter(Boolean)
+        .map(l => { try { return JSON.parse(l); } catch { return null; } })
+        .filter(r => r && r.end > cutoff);
+      fs.writeFileSync(HISTORY_FILE, keep.map(r => JSON.stringify(r)).join('\n') + (keep.length ? '\n' : ''));
+    }
+  } catch {}
+}
+
+function liveAgent(a, now) {
+  const out = a.sayUntil ? { ...a, sayTtl: Math.max(0, a.sayUntil - now) } : { ...a };
+  // stats ao vivo: acumula o tempo do status atual sem gravar no objeto
+  out.stats = { ...a.stats };
+  if (WORK_STATUSES.has(a.status)) out.stats.workMs += now - a.statusSince;
+  else if (a.status === 'waiting') out.stats.blockedMs += now - a.statusSince;
+  out.stats.workMs = Math.round(out.stats.workMs);
+  out.stats.blockedMs = Math.round(out.stats.blockedMs);
+  return out;
+}
 function statePayload() {
   const now = Date.now();
-  const list = [...agents.values()].map(a => a.sayUntil ? { ...a, sayTtl: Math.max(0, a.sayUntil - now) } : a);
+  const list = [...agents.values()].map(a => liveAgent(a, now));
   return JSON.stringify({ type: 'state', agents: list, rooms, objects });
 }
 
@@ -120,7 +174,7 @@ function broadcast() {
 const KNOWN = new Set(['sessionStart','toolStart','toolEnd','turnEnd','permissionRequest','sessionEnd','subagentStart','subagentEnd','progress','error','say']);
 
 // atualiza status marcando desde quando ele vale (a página mostra "há Xmin")
-function setStatus(a, s) { if (a.status !== s) { a.status = s; a.statusSince = Date.now(); } }
+function setStatus(a, s) { if (a.status !== s) { trackTime(a); a.status = s; a.statusSince = Date.now(); } }
 
 function applyEvent(ev) {
   const { provider = 'unknown', sessionId, kind, tool = '', category = '', label = '', room = '', file = '' } = ev;
@@ -131,16 +185,18 @@ function applyEvent(ev) {
     if (!a) {
       const reqRoom = rooms.find(r => r.id === room);
       const r = reqRoom && reqRoom.kind !== 'games' ? room : (rooms.find(r => r.kind !== 'games') || rooms[0]).id;
-      a = { id, provider, label: label || shortId(sessionId), status: 'walk', statusSince: Date.now(), tool: '', file: '', room: r, desk: nextDesk(r), born: Date.now(), lastEvent: Date.now(), doneUntil: 0 };
+      a = { id, provider, label: label || shortId(sessionId), status: 'walk', statusSince: Date.now(), tool: '', file: '', room: r, desk: nextDesk(r), born: Date.now(), lastEvent: Date.now(), doneUntil: 0, stats: { workMs: 0, blockedMs: 0, tasks: 0, tools: 0 } };
       agents.set(id, a);
     }
     setStatus(a, 'walk');
   } else if (kind === 'sessionEnd' || kind === 'subagentEnd') {
+    if (a) archiveSession(a, kind);
     agents.delete(id);
   } else {
     if (!a) return false; // ignore events for unknown sessions
     a.lastEvent = Date.now();
     if (kind === 'toolStart') {
+      a.stats.tools++;
       a.tool = tool;
       if (file) a.file = String(file).slice(0, 80);
       setStatus(a, category === 'read' ? 'reading' : category === 'run' ? 'running' : 'typing');
@@ -149,6 +205,7 @@ function applyEvent(ev) {
     } else if (kind === 'permissionRequest') {
       setStatus(a, 'waiting'); a.tool = tool;
     } else if (kind === 'turnEnd') {
+      a.stats.tasks++;
       setStatus(a, 'done'); a.doneUntil = Date.now() + 4000;
     } else if (kind === 'progress') {
       setStatus(a, 'working'); a.tool = tool || a.tool;
@@ -172,7 +229,7 @@ setInterval(() => {
   for (const [id, a] of agents) {
     if (a.status === 'done' && now > a.doneUntil) { setStatus(a, 'idle'); changed = true; }
     if (a.sayUntil && now > a.sayUntil) { delete a.say; delete a.sayUntil; changed = true; }
-    if (now - a.lastEvent > IDLE_TIMEOUT_MS && a.status !== 'walk') { agents.delete(id); changed = true; }
+    if (now - a.lastEvent > IDLE_TIMEOUT_MS && a.status !== 'walk') { archiveSession(a, 'timeout'); agents.delete(id); changed = true; }
   }
   if (changed) broadcast();
 }, 5000);
@@ -258,8 +315,26 @@ const server = http.createServer((req, res) => {
     if (!authed(req)) { res.writeHead(401); return res.end('unauthorized'); }
     res.writeHead(200, { 'content-type': 'application/json' });
     const now = Date.now();
-    const list = [...agents.values()].map(a => a.sayUntil ? { ...a, sayTtl: Math.max(0, a.sayUntil - now) } : a);
+    const list = [...agents.values()].map(a => liveAgent(a, now));
     return res.end(JSON.stringify({ agents: list, rooms, objects }));
+  }
+
+  if (url.pathname === '/api/history') {
+    if (!authed(req)) { res.writeHead(401); return res.end('unauthorized'); }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    const days = {};
+    try {
+      for (const line of fs.readFileSync(HISTORY_FILE, 'utf8').split('\n')) {
+        if (!line.trim()) continue;
+        let r; try { r = JSON.parse(line); } catch { continue; }
+        const d = days[r.date] || (days[r.date] = { date: r.date, agents: {}, sessions: 0 });
+        d.sessions++;
+        const g = d.agents[r.label] || (d.agents[r.label] = { label: r.label, provider: r.provider, workMs: 0, blockedMs: 0, tasks: 0, tools: 0, sessions: 0 });
+        g.workMs += r.workMs; g.blockedMs += r.blockedMs; g.tasks += r.tasks; g.tools += r.tools; g.sessions++;
+      }
+    } catch {}
+    const list = Object.values(days).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+    return res.end(JSON.stringify({ days: list }));
   }
 
   // static

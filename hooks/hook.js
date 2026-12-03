@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Universal pixel-office hook. Zero deps, Node >=18.
 // Usage:  node hook.js <provider> <event>
-//   provider: claude | gemini | codex | cursor | qwen | copilot
+//   provider: claude | gemini | codex | cursor | qwen | copilot | crush | aider
 //   event: the lifecycle event this hook config entry fires for (see ../README.md)
 // Reads the CLI's JSON payload on stdin, normalizes it, POSTs to the office server.
 // Configure OFFICE_URL and OFFICE_TOKEN in the environment (or edit below).
@@ -33,6 +33,8 @@ process.stdin.on('end', async () => {
     cursor: { sessionStart: 'sessionStart', preToolUse: 'toolStart', postToolUse: 'toolEnd', beforeSubmitPrompt: 'progress', stop: 'turnEnd', sessionEnd: 'sessionEnd', subagentStart: 'subagentStart', subagentStop: 'subagentEnd' },
     qwen:   { SessionStart: 'sessionStart', PreToolUse: 'toolStart', PostToolUse: 'toolEnd', PermissionRequest: 'permissionRequest', Stop: 'turnEnd', SessionEnd: 'sessionEnd', SubagentStart: 'subagentStart', SubagentStop: 'subagentEnd', Notification: 'progress' },
     copilot: { sessionStart: 'sessionStart', preToolUse: 'toolStart', postToolUse: 'toolEnd', permissionRequest: 'permissionRequest', agentStop: 'turnEnd', sessionEnd: 'sessionEnd', userPromptSubmitted: 'progress', errorOccurred: 'error' },
+    crush: { SessionStart: 'sessionStart', PreToolUse: 'toolStart', PostToolUse: 'toolEnd', PermissionRequest: 'permissionRequest', TurnStart: 'progress', TurnEnd: 'turnEnd', StopFailure: 'error', Interrupt: 'turnEnd', SessionEnd: 'sessionEnd' },
+    aider: { Notification: 'turnEnd' }, // aider só expõe "esperando sua resposta" (--notifications-command)
   };
   let kind = (MAP[provider] || {})[event];
   if (event === 'say') kind = 'say'; // manual: node hook.js <provider> say  (message via OFFICE_SAY ou stdin {"message": ...})

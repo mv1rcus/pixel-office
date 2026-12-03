@@ -30,6 +30,7 @@
 .po-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: #14161c; }
 .po-bar .w { background: #2e8b57; }
 .po-bar .p { background: #7d4aa8; }
+.po-bar .i { background: #4a5568; }
 .po-score-row .tm { display: flex; justify-content: space-between; font-size: 10px; color: #9aa3c0; margin-top: 2px; }
 .po-empty { font-size: 12px; color: #888; padding: 8px 0; }
 
@@ -62,3 +63,8 @@ body.po-tv #po-tv-exit { display: block; }
   font-family: monospace; font-size: 12px; padding: 8px 14px; display: none; max-width: 92vw; text-align: center;
 }
 #po-toast.show { display: block; }
+
+.po-hist-day { margin-bottom: 10px; }
+.po-hist-day .d { font-size: 11px; color: #9fb8ff; margin-bottom: 4px; }
+.po-hist-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; }
+.po-hist-row .tm { color: #bbb; }

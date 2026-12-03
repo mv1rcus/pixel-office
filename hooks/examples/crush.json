@@ -1,0 +1,29 @@
+{
+  "$schema": "https://charm.land/crush.json",
+  "hooks": {
+    "SessionStart": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush SessionStart", "timeout": 10 }
+    ],
+    "PreToolUse": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush PreToolUse", "timeout": 10 }
+    ],
+    "PostToolUse": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush PostToolUse", "timeout": 10 }
+    ],
+    "PermissionRequest": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush PermissionRequest", "timeout": 10 }
+    ],
+    "TurnStart": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush TurnStart", "timeout": 10 }
+    ],
+    "TurnEnd": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush TurnEnd", "timeout": 10 }
+    ],
+    "StopFailure": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush StopFailure", "timeout": 10 }
+    ],
+    "SessionEnd": [
+      { "name": "pixel-office", "command": "node hooks/hook.js crush SessionEnd", "timeout": 10 }
+    ]
+  }
+}

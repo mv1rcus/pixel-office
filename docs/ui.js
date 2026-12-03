@@ -1,7 +1,7 @@
 // ui.js — UI compartilhada da página (uso real e demo):
 // tocar no boneco (o que ele faz agora), placar do dia, aviso de aprovação,
 // dia/noite e editor de visual por agente. Zero dependências.
-import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=9';
+import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=10';
 
 const STATUS_PT = {
   typing: 'escrevendo código', working: 'trabalhando', running: 'rodando comando',
@@ -52,8 +52,10 @@ export function initOfficeUI(opts) {
     bar.appendChild(b);
     return b;
   };
-  const scoreBtn = mkBtn('🏆', 'placar do dia: trabalho x diversão');
-  const bellBtn = mkBtn('🔕', 'aviso quando um agente pedir aprovação');
+  const scoreBtn = mkBtn('🏆', 'estatísticas do dia: trabalho, diversão e tarefas por agente');
+  const histBtn = mkBtn('📅', 'histórico: o que rolou nos dias anteriores');
+  const bellBtn = mkBtn('🔕', 'avisos no celular: aprovação, tarefa pronta, erro e agente travado');
+  const saverBtn = mkBtn('🔋', 'modo econômico: gasta menos bateria (animação mais lenta)');
   const soundBtn = mkBtn('🔇', 'sons do escritório: teclado, sinuca e sininho de tarefa pronta');
   const dayBtn = mkBtn('🌓', 'dia/noite: toque pra alternar automático/dia/noite');
   const themeBtn = mkBtn('🎀', 'tema sazonal do escritório');
@@ -331,7 +333,7 @@ export function initOfficeUI(opts) {
     toastTimer = setTimeout(() => toast.classList.remove('show'), ms);
   }
   function closeSheets(except) {
-    for (const s of [card, score, lookSheet, themeSheet, presetSheet, petSheet, shareSheet]) if (s !== except) s.classList.remove('open');
+    for (const s of [card, score, histSheet, lookSheet, themeSheet, presetSheet, petSheet, shareSheet, bellSheet]) if (s !== except) s.classList.remove('open');
   }
 
   // ---- popover do agente ------------------------------------------------------
@@ -382,6 +384,7 @@ export function initOfficeUI(opts) {
   const dayKey = `po_score_${new Date().toLocaleDateString('sv')}`;
   let scoreData = {};
   try { scoreData = JSON.parse(localStorage.getItem(dayKey) || '{}'); } catch {}
+  const prevTasks = new Map(); // id -> contagem de 'done' já somada (cliente)
   function tickScore() {
     const st = getState();
     const agents = st.agents || [];
@@ -389,29 +392,93 @@ export function initOfficeUI(opts) {
     const pos = agentPositions(st, now());
     for (const a of agents) {
       const P = pos.get(a.id);
-      const e = scoreData[a.id] || (scoreData[a.id] = { label: a.label || a.id, work: 0, play: 0 });
+      const e = scoreData[a.id] || (scoreData[a.id] = { label: a.label || a.id, work: 0, play: 0, idle: 0, tasks: 0 });
       e.label = a.label || a.id;
       if (P && P.activity) e.play++;
       else if (WORKING_STATES.has(a.status)) e.work++;
+      else e.idle++;
+      // tarefas concluídas: servidor conta (a.stats.tasks); sem servidor, conta transições pra 'done'
+      if (a.stats && typeof a.stats.tasks === 'number') e.tasks = a.stats.tasks;
+      else {
+        const was = prevTasks.get(a.id) || 0;
+        if (a.status === 'done' && !was) e.tasks++;
+        prevTasks.set(a.id, a.status === 'done' ? 1 : 0);
+      }
     }
     try { localStorage.setItem(dayKey, JSON.stringify(scoreData)); } catch {}
   }
   function renderScore() {
     const entries = Object.entries(scoreData).sort((x, y) => (y[1].work + y[1].play) - (x[1].work + x[1].play));
-    let html = `<h2>placar do dia — trabalho x diversão <button class="po-x" type="button">✕</button></h2>`;
+    let html = `<h2>estatísticas do dia <button class="po-x" type="button">✕</button></h2>`;
     if (!entries.length) html += `<div class="po-empty">ainda sem dados hoje — o placar conta sozinho enquanto a página fica aberta.</div>`;
-    const max = Math.max(1, ...entries.map(([, e]) => e.work + e.play));
+    const max = Math.max(1, ...entries.map(([, e]) => e.work + e.play + (e.idle || 0)));
     for (const [, e] of entries) {
-      const total = e.work + e.play || 1;
       html += `<div class="po-score-row"><div class="nm"><b>${esc(e.label)}</b></div>` +
-        `<div class="po-bar"><span class="w" style="width:${(e.work / max) * 100}%"></span><span class="p" style="width:${(e.play / max) * 100}%"></span></div>` +
-        `<div class="tm"><span>💼 ${fmtTotal(e.work)}</span><span>🎮 ${fmtTotal(e.play)}</span></div></div>`;
+        `<div class="po-bar"><span class="w" style="width:${(e.work / max) * 100}%"></span><span class="p" style="width:${(e.play / max) * 100}%"></span><span class="i" style="width:${((e.idle || 0) / max) * 100}%"></span></div>` +
+        `<div class="tm"><span>💼 ${fmtTotal(e.work)}</span><span>🎮 ${fmtTotal(e.play)}</span><span>😴 ${fmtTotal(e.idle || 0)}</span><span>✅ ${e.tasks || 0}</span></div></div>`;
     }
+    html += `<div class="po-empty">💼 trabalho · 🎮 diversão · 😴 parado · ✅ tarefas concluídas</div>`;
     html += `<div class="po-actions"><button type="button" class="po-act secondary" data-act="close">fechar</button></div>`;
     score.innerHTML = html;
     score.querySelector('.po-x').onclick = () => score.classList.remove('open');
     score.querySelector('[data-act=close]').onclick = () => score.classList.remove('open');
   }
+
+  // ---- histórico de sessões (dias anteriores, salvo no servidor) ---------------
+  const histSheet = mkSheet('po-hist');
+  async function renderHist() {
+    let html = `<h2>histórico <button class="po-x" type="button">✕</button></h2>`;
+    const tokenParam = new URLSearchParams(location.search).get('token') || localStorage.getItem('po_token') || '';
+    if (!tokenParam) {
+      html += `<div class="po-empty">na demo não há servidor: no uso real, cada sessão encerrada vira um registro aqui, dia a dia.</div>`;
+    } else {
+      html += `<div class="po-empty" id="po-hist-body">carregando…</div>`;
+    }
+    html += `<div class="po-actions"><button type="button" class="po-act secondary" data-act="close">fechar</button></div>`;
+    histSheet.innerHTML = html;
+    histSheet.querySelector('.po-x').onclick = () => histSheet.classList.remove('open');
+    histSheet.querySelector('[data-act=close]').onclick = () => histSheet.classList.remove('open');
+    if (!tokenParam) return;
+    const body = histSheet.querySelector('#po-hist-body');
+    try {
+      const r = await fetch(`/api/history?token=${encodeURIComponent(tokenParam)}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error();
+      const { days } = await r.json();
+      // soma as sessões ao vivo de hoje por cima dos registros
+      const today = new Date().toLocaleDateString('sv');
+      const live = getState().agents || [];
+      const rows = [];
+      const dayMap = new Map((days || []).map(d => [d.date, d]));
+      if (live.length) {
+        const d = dayMap.get(today) || { date: today, agents: {}, sessions: 0 };
+        dayMap.set(today, d);
+        for (const a of live) {
+          if (!a.stats) continue;
+          const g = d.agents[a.label || a.id] || (d.agents[a.label || a.id] = { label: a.label || a.id, provider: a.provider, workMs: 0, tasks: 0, sessions: 0 });
+          g.workMs += a.stats.workMs || 0;
+          g.tasks += a.stats.tasks || 0;
+        }
+      }
+      const list = [...dayMap.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
+      if (!list.length) { body.textContent = 'nada registrado ainda — o histórico começa quando a primeira sessão termina.'; return; }
+      body.innerHTML = '';
+      for (const d of list) {
+        const div = document.createElement('div');
+        div.className = 'po-hist-day';
+        let inner = `<div class="d">${d.date === today ? 'hoje' : d.date} · ${d.sessions} sess${d.sessions === 1 ? 'ão' : 'ões'}</div>`;
+        for (const g of Object.values(d.agents).sort((x, y) => y.workMs - x.workMs)) {
+          inner += `<div class="po-hist-row"><span><b>${esc(g.label)}</b> <span style="color:#888">(${esc(g.provider || '?')})</span></span><span>💼 ${fmtTotal(Math.round(g.workMs / 1000))} · ✅ ${g.tasks}</span></div>`;
+        }
+        div.innerHTML = inner;
+        body.appendChild(div);
+      }
+    } catch { body.textContent = 'não deu pra carregar o histórico agora.'; }
+  }
+  histBtn.onclick = () => {
+    const open = !histSheet.classList.contains('open');
+    closeSheets(open ? histSheet : null);
+    if (open) { renderHist(); histSheet.classList.add('open'); }
+  };
   scoreBtn.onclick = () => {
     const open = !score.classList.contains('open');
     closeSheets(open ? score : null);
@@ -497,12 +564,26 @@ export function initOfficeUI(opts) {
     };
   }
 
-  // ---- aviso de aprovação ------------------------------------------------------
+  // ---- avisos no celular (aprovação, tarefa pronta, erro, travado) -----------
+  // Só eventos que importam: nunca um aviso por passo do agente.
   let notifyOn = localStorage.getItem('po_notify') === '1';
+  let notifyKinds = { waiting: true, done: true, error: true, stuck: true };
+  try { notifyKinds = { ...notifyKinds, ...JSON.parse(localStorage.getItem('po_notify_kinds') || '{}') }; } catch {}
+  const STUCK_MS = 10 * 60 * 1000; // parado num status de trabalho há 10min = travado
+  const KIND_PT = {
+    waiting: ['🖐', 'pedir sua aprovação'],
+    done: ['✅', 'terminar uma tarefa'],
+    error: ['⚠️', 'der erro'],
+    stuck: ['🧊', 'ficar travado (10min sem sair do lugar)'],
+  };
   let audioCtx = null;
   const baseTitle = document.title;
   let flashTimer = null;
   const prevWaiting = new Set();
+  const prevDone = new Set();
+  const prevError = new Set();
+  const statusSeen = new Map(); // id -> {status, since}
+  const stuckNotified = new Set();
   function beep() {
     if (!audioCtx) return;
     try {
@@ -530,46 +611,105 @@ export function initOfficeUI(opts) {
       document.title = baseTitle;
     }
   }
+  function fire(kind, msg) {
+    if (!notifyOn || !notifyKinds[kind]) return;
+    beep();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('pixel office', { body: msg }); } catch {}
+    }
+  }
   function tickNotify() {
-    const waiting = (getState().agents || []).filter(a => a.status === 'waiting');
+    const agents = getState().agents || [];
+    const t = Date.now();
+    const waiting = agents.filter(a => a.status === 'waiting');
     const ids = new Set(waiting.map(a => a.id));
     for (const a of waiting) {
-      if (!prevWaiting.has(a.id)) {
-        if (notifyOn) {
-          beep();
-          if ('Notification' in window && Notification.permission === 'granted') {
-            try { new Notification('pixel office', { body: `${a.label || a.id} precisa da sua aprovação` }); } catch {}
-          }
-        }
-      }
+      if (!prevWaiting.has(a.id)) fire('waiting', `${a.label || a.id} precisa da sua aprovação`);
     }
     prevWaiting.clear();
     for (const id of ids) prevWaiting.add(id);
     flashTitle(ids.size > 0);
+    // terminou / erro / travado
+    for (const a of agents) {
+      if (a.status === 'done' && !prevDone.has(a.id)) fire('done', `${a.label || a.id} terminou a tarefa ✅`);
+      if (a.status === 'error' && !prevError.has(a.id)) fire('error', `${a.label || a.id} deu erro ⚠️`);
+      const seen = statusSeen.get(a.id);
+      if (!seen || seen.status !== a.status) statusSeen.set(a.id, { status: a.status, since: t });
+      else if (notifyKinds.stuck && ['typing', 'reading', 'running', 'working'].includes(a.status) && t - seen.since > STUCK_MS && !stuckNotified.has(a.id)) {
+        stuckNotified.add(a.id);
+        fire('stuck', `${a.label || a.id} parece travado há ${fmtDur(t - seen.since)}`);
+      }
+      if (!['typing', 'reading', 'running', 'working'].includes(a.status)) stuckNotified.delete(a.id);
+    }
+    prevDone.clear();
+    prevError.clear();
+    for (const a of agents) {
+      if (a.status === 'done') prevDone.add(a.id);
+      if (a.status === 'error') prevError.add(a.id);
+    }
+    for (const id of [...statusSeen.keys()]) if (!agents.find(a => a.id === id)) { statusSeen.delete(id); stuckNotified.delete(id); }
+  }
+  const bellSheet = mkSheet('po-bell');
+  function renderBellSheet() {
+    let html = `<h2>avisos no celular <button class="po-x" type="button">✕</button></h2>` +
+      `<div class="po-empty">avisa só quando algo precisa de você — nunca a cada passo do agente.</div><div class="po-swatches">`;
+    html += `<button type="button" class="txt ${notifyOn ? 'sel' : ''}" data-k="__on">${notifyOn ? '🔔 avisos ligados' : '🔕 avisos desligados'}</button>`;
+    for (const [k, [icon, label]] of Object.entries(KIND_PT)) {
+      html += `<button type="button" class="txt ${notifyKinds[k] ? 'sel' : ''}" data-k="${k}">${icon} quando ${label}</button>`;
+    }
+    html += `</div><div class="po-empty">no iPhone, notificação do sistema só funciona com o app na tela de início (compartilhar → adicionar à tela de início). Na aba aberta, sempre toca o som e pisca o título.</div>`;
+    html += `<div class="po-actions"><button type="button" class="po-act" data-act="done">pronto</button></div>`;
+    bellSheet.innerHTML = html;
+    bellSheet.querySelector('.po-x').onclick = () => bellSheet.classList.remove('open');
+    bellSheet.querySelector('[data-act=done]').onclick = () => bellSheet.classList.remove('open');
+    bellSheet.querySelectorAll('[data-k]').forEach(b => {
+      b.onclick = async () => {
+        const k = b.dataset.k;
+        if (k === '__on') {
+          notifyOn = !notifyOn;
+          try { localStorage.setItem('po_notify', notifyOn ? '1' : '0'); } catch {}
+          if (notifyOn) {
+            if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+            if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
+            beep();
+            if ('Notification' in window && Notification.permission === 'default') {
+              const p = await Notification.requestPermission().catch(() => 'denied');
+              showToast(p === 'granted' ? 'Avisos ligados: som, título e notificação.' : 'Notificação bloqueada pelo navegador — ficam o som e o título piscando.');
+            }
+          }
+        } else {
+          notifyKinds[k] = !notifyKinds[k];
+          try { localStorage.setItem('po_notify_kinds', JSON.stringify(notifyKinds)); } catch {}
+        }
+        renderBell();
+        renderBellSheet();
+      };
+    });
   }
   function renderBell() {
     bellBtn.textContent = notifyOn ? '🔔' : '🔕';
     bellBtn.classList.toggle('on', notifyOn);
   }
-  bellBtn.onclick = async () => {
-    notifyOn = !notifyOn;
-    try { localStorage.setItem('po_notify', notifyOn ? '1' : '0'); } catch {}
-    renderBell();
-    if (notifyOn) {
-      if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
-      if (audioCtx && audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch {} }
-      beep();
-      if (!('Notification' in window)) {
-        showToast('Som + título piscando ativados. No iPhone, notificação do sistema só funciona se você adicionar o app à tela de início (compartilhar → adicionar à tela de início) e permitir notificações.');
-      } else if (Notification.permission === 'default') {
-        const p = await Notification.requestPermission().catch(() => 'denied');
-        showToast(p === 'granted' ? 'Avisos ativados: som, título piscando e notificação.' : 'Notificação bloqueada pelo navegador — ficam o som e o título piscando.');
-      } else {
-        showToast(Notification.permission === 'granted' ? 'Avisos ativados: som, título piscando e notificação.' : 'Notificação bloqueada pelo navegador — ficam o som e o título piscando.');
-      }
-    }
+  bellBtn.onclick = () => {
+    const open = !bellSheet.classList.contains('open');
+    closeSheets(open ? bellSheet : null);
+    if (open) { renderBellSheet(); bellSheet.classList.add('open'); }
   };
   renderBell();
+
+  // ---- modo econômico (bateria) -----------------------------------------------
+  let saverOn = localStorage.getItem('po_saver') === '1';
+  function renderSaver() {
+    saverBtn.classList.toggle('on', saverOn);
+    saverBtn.textContent = saverOn ? '🍃' : '🔋';
+  }
+  saverBtn.onclick = () => {
+    saverOn = !saverOn;
+    try { localStorage.setItem('po_saver', saverOn ? '1' : '0'); } catch {}
+    renderSaver();
+    showToast(saverOn ? 'Modo econômico ligado: animação a ~12fps pra gastar menos bateria.' : 'Modo econômico desligado: animação fluida.', 2400);
+  };
+  renderSaver();
 
   // ---- sons do escritório (opcionais, desligados por padrão) ---------------------
   let soundOn = localStorage.getItem('po_sound') === '1';
@@ -656,6 +796,10 @@ export function initOfficeUI(opts) {
     getTheme,
     getPreset,
     getPet,
+    getSaver: () => saverOn,
     openCard: (id) => { cardAgentId = id; closeSheets(card); renderCard(); card.classList.add('open'); },
+    open_score: () => { closeSheets(score); renderScore(); score.classList.add('open'); },
+    open_hist: () => { closeSheets(histSheet); renderHist(); histSheet.classList.add('open'); },
+    open_bell: () => { closeSheets(bellSheet); renderBellSheet(); bellSheet.classList.add('open'); },
   };
 }

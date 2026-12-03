@@ -1,5 +1,5 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=9';
-import { initOfficeUI } from './ui.js?v=9';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=10';
+import { initOfficeUI } from './ui.js?v=10';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -257,9 +257,18 @@ const ui = initOfficeUI({
   },
 });
 window.__po = { ui, state: () => state }; // gancho de teste/depuração
+// TESTE: #sheet=score|hist|bell abre a folha correspondente
+const wantSheet = new URLSearchParams(location.hash.slice(1)).get('sheet');
+if (wantSheet && ui['open_' + wantSheet]) { try { ui['open_' + wantSheet](); } catch (e) {} }
 fit();
 
+// modo econômico: ~12fps (bateria); aba escondida não desenha nada
+let lastDraw = 0;
 function loop(t) {
+  requestAnimationFrame(loop);
+  if (document.hidden) return;
+  if (ui.getSaver() && t - lastDraw < 83) return;
+  lastDraw = t;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   state.dayPhase = ui.getDayPhase();
   state.theme = ui.getTheme();
@@ -267,6 +276,5 @@ function loop(t) {
   state.pet = ui.getPet();
   drawOffice(ctx, state, t);
   drawEditOverlay();
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
