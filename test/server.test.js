@@ -50,3 +50,34 @@ test('URL malformada responde 400 e o servidor continua vivo', async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('boot com layout.json inválido usa o padrão e avisa no console', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'po-boot-'));
+  fs.writeFileSync(path.join(dir, 'layout.json'), JSON.stringify({ objects: [{ type: 'nave', x: 0, y: 2 }] }));
+  const port = 18791;
+  const child = spawn('node', ['server/index.js'], {
+    cwd: REPO,
+    env: { ...process.env, OFFICE_TOKEN: 'boot-token', PIXEL_OFFICE_DATA: dir, PORT: String(port) },
+  });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  try {
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('servidor não subiu: ' + out)), 5000);
+      const tick = setInterval(async () => {
+        try {
+          const r = await fetch(`http://127.0.0.1:${port}/api/state?token=boot-token`);
+          if (r.ok) { clearTimeout(t); clearInterval(tick); resolve(); }
+        } catch {}
+      }, 200);
+    });
+    assert.match(out, /layout\.json inválido/);
+    const state = await (await fetch(`http://127.0.0.1:${port}/api/state?token=boot-token`)).json();
+    assert.equal(state.objects.length, 6); // layout padrão
+    assert.equal(state.objects[0].id, 'p1');
+  } finally {
+    child.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

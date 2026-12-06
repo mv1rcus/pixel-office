@@ -91,7 +91,9 @@ const DEFAULT_OBJECTS = [
 let objects = DEFAULT_OBJECTS;
 try {
   const cfg = JSON.parse(fs.readFileSync(LAYOUT_FILE, 'utf8'));
-  if (Array.isArray(cfg.objects)) objects = cfg.objects;
+  const clean = sanitizeObjects(cfg.objects);
+  if (clean) objects = clean;
+  else console.log('layout.json inválido, usando o layout padrão');
 } catch {}
 function sanitizeObjects(input) {
   if (!Array.isArray(input) || input.length > 100) return null;
