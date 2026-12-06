@@ -4,10 +4,15 @@
   "description": "Pixel-art office where agents from any AI CLI (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI, Crush, OpenCode) work as animated characters.",
   "type": "module",
   "license": "MIT",
-  "bin": { "pixel-office": "bin/init.js" },
+  "bin": {
+    "pixel-office": "bin/init.js"
+  },
   "scripts": {
     "start": "node server/index.js",
-    "render-test": "node test/render.js"
+    "render-test": "node test/render.js",
+    "test": "node --test test/server.test.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

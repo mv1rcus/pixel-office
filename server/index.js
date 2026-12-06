@@ -225,7 +225,7 @@ function applyEvent(ev) {
 
 function shortId(s) { return String(s).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'agent'; }
 
-setInterval(() => {
+const __tick = setInterval(() => {
   const now = Date.now();
   let changed = false;
   for (const [id, a] of agents) {
@@ -237,6 +237,7 @@ setInterval(() => {
   for (const [id, exp] of sessions) if (exp < now) sessions.delete(id);
   if (changed) broadcast();
 }, 5000);
+__tick.unref(); // não segura o processo aberto (ex.: ao importar nos testes)
 
 // ---- http -----------------------------------------------------------------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -407,7 +408,13 @@ const server = http.createServer((req, res) => {
 });
 server.on('clientError', (err, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {} });
 
-server.listen(PORT, HOST, () => {
-  console.log(`pixel-office on http://${HOST}:${PORT}/?token=${TOKEN}`);
-  console.log('hooks should POST to /api/events with Authorization: Bearer <token>');
-});
+// Só sobe sozinho quando executado direto (node server/index.js). Importado
+// (ex.: pelos testes), o servidor fica disponível via `server` sem escutar.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  server.listen(PORT, HOST, () => {
+    console.log(`pixel-office on http://${HOST}:${PORT}/?token=${TOKEN}`);
+    console.log('hooks should POST to /api/events with Authorization: Bearer <token>');
+  });
+}
+
+export { sanitizeRooms, sanitizeObjects, applyEvent, authed, bearerOk, createSession, server };
