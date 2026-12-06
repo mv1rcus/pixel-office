@@ -1,6 +1,6 @@
 // Testes do servidor (node:test nativo, zero dependências).
-// Estágio 1: robustez — URL malformada não derruba o processo.
-import { test } from 'node:test';
+// Estágio 3: + sessão por cookie HttpOnly (POST /api/session).
+import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -80,4 +80,36 @@ test('boot com layout.json inválido usa o padrão e avisa no console', async ()
     child.kill();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+describe('sessão por cookie', () => {
+  let child;
+  let dir;
+  const port = 18782;
+  const base = `http://127.0.0.1:${port}`;
+  before(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'po-sess-'));
+    child = await spawnServer(port, dir);
+  });
+  after(() => {
+    child.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('POST /api/session cria cookie HttpOnly e o cookie autentica', async () => {
+    const r = await fetch(`${base}/api/session`, { method: 'POST', headers: { authorization: 'Bearer test-token' } });
+    assert.equal(r.status, 200);
+    const setCookie = r.headers.get('set-cookie');
+    assert.match(setCookie, /^po_session=[^;]+; HttpOnly; Path=\/; Max-Age=604800; SameSite=Lax$/);
+    const cookie = setCookie.split(';')[0];
+    const ok = await fetch(`${base}/api/state`, { headers: { cookie } });
+    assert.equal(ok.status, 200);
+  });
+
+  test('POST /api/session exige Bearer no header (não aceita ?token=)', async () => {
+    const r = await fetch(`${base}/api/session?token=test-token`, { method: 'POST' });
+    assert.equal(r.status, 401);
+    const r2 = await fetch(`${base}/api/state`);
+    assert.equal(r2.status, 401);
+  });
 });

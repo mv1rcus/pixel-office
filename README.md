@@ -158,6 +158,10 @@ npm start
 
 Abra a URL no navegador (celular incluso, dá pra adicionar à tela de início como app). O `token` é obrigatório para ver e para os hooks postarem — trate a URL como segredo.
 
+### Login sem token na URL (recomendado)
+
+Na primeira visita com `?token=...`, a página troca o token por um cookie de sessão (`POST /api/session` com `Authorization: Bearer <token>`) e remove o token da URL. O cookie é HttpOnly, vale 7 dias e depois disso o navegador continua logado sem o token na URL — nada dele fica no histórico. Os hooks continuam usando o Bearer normalmente. O `?token=` continua funcionando por compatibilidade, mas evite compartilhar ou favoritar a URL com o token.
+
 ### Ligando cada IA
 
 No ambiente onde o CLI roda:

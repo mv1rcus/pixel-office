@@ -31,8 +31,25 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
-const token = new URLSearchParams(location.search).get('token') || localStorage.getItem('po_token') || '';
-if (token) localStorage.setItem('po_token', token);
+// Auth: o token só aparece na URL no primeiro acesso. Ele é trocado por um
+// cookie de sessão HttpOnly (POST /api/session) e some da URL, pra não ficar
+// no histórico do navegador. Depois disso o navegador se autentica pelo
+// cookie (7 dias). Compatibilidade: instalações antigas guardavam o token no
+// localStorage — ele é usado uma vez pra criar a sessão e depois apagado.
+const urlToken = new URLSearchParams(location.search).get('token') || '';
+const legacyToken = localStorage.getItem('po_token') || '';
+let authed = localStorage.getItem('po_session') === '1';
+const exchangeToken = urlToken || legacyToken;
+if (exchangeToken) {
+  try {
+    const r = await fetch('/api/session', { method: 'POST', headers: { Authorization: `Bearer ${exchangeToken}` } });
+    if (r.ok) { authed = true; localStorage.setItem('po_session', '1'); }
+  } catch {}
+  localStorage.removeItem('po_token');
+  if (urlToken) history.replaceState(null, '', location.pathname + location.hash);
+}
+// token só vai pra URL quando ainda não há sessão (ex.: troca falhou)
+const token = authed ? '' : exchangeToken;
 
 let state = { agents: [], rooms: null };
 const walkStart = new Map();
@@ -50,12 +67,12 @@ function setState(d) {
   document.getElementById('count').textContent = list.length;
 }
 
-if (token) {
-  const es = new EventSource(`/api/stream?token=${encodeURIComponent(token)}`);
+if (authed || token) {
+  const es = new EventSource(token ? `/api/stream?token=${encodeURIComponent(token)}` : '/api/stream');
   es.onmessage = (m) => { const d = JSON.parse(m.data); if (d.type === 'state') setState(d); };
   es.onerror = () => { document.getElementById('hint').textContent = 'conexão perdida, tentando de novo...'; };
 } else {
-  document.getElementById('hint').textContent = 'Abra com ?token=... (o servidor imprime a URL ao iniciar).';
+  document.getElementById('hint').textContent = 'Abra com ?token=... (o servidor imprime a URL ao iniciar). Depois do primeiro acesso, o navegador fica logado por 7 dias.';
 }
 
 // ---- layout edit mode --------------------------------------------------------
@@ -240,7 +257,7 @@ const ui = initOfficeUI({
   dayPhaseBase: () => { const d = new Date(); return (d.getHours() * 60 + d.getMinutes()) / 1440; },
   refit: fit,
   applyLayout: async ({ rooms, objects }) => { // import da galeria/arquivo
-    if (!token) return 'pra aplicar um escritório aqui precisa do token na URL';
+    if (!authed && !token) return 'pra aplicar um escritório aqui precisa do token na URL';
     if (rooms) {
       const r = await fetch(`/api/rooms?token=${encodeURIComponent(token)}`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ rooms }),

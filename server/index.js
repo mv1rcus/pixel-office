@@ -233,22 +233,69 @@ setInterval(() => {
     if (a.sayUntil && now > a.sayUntil) { delete a.say; delete a.sayUntil; changed = true; }
     if (now - a.lastEvent > IDLE_TIMEOUT_MS && a.status !== 'walk') { archiveSession(a, 'timeout'); agents.delete(id); changed = true; }
   }
+  // expira sessões de cookie vencidas
+  for (const [id, exp] of sessions) if (exp < now) sessions.delete(id);
   if (changed) broadcast();
 }, 5000);
 
 // ---- http -----------------------------------------------------------------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
+// ---- sessões (cookie HttpOnly) --------------------------------------------
+// O token na URL (?token=...) vaza em logs e histórico do navegador. O caminho
+// recomendado é trocar o token por um cookie de sessão: POST /api/session com
+// Authorization: Bearer <token> devolve Set-Cookie: po_session=... (HttpOnly).
+// O cookie vale 7 dias, só funciona neste servidor e não é enviado pra outros
+// sites. O ?token= continua funcionando por compatibilidade.
+const SESSION_COOKIE = 'po_session';
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const sessions = new Map(); // id -> expiresAt
+function createSession() {
+  const id = crypto.randomBytes(24).toString('base64url');
+  sessions.set(id, Date.now() + SESSION_TTL_MS);
+  return id;
+}
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) { try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch {} }
+  }
+  return out;
+}
+function sessionValid(req) {
+  const id = parseCookies(req)[SESSION_COOKIE];
+  if (!id) return false;
+  const exp = sessions.get(id);
+  if (!exp) return false;
+  if (exp < Date.now()) { sessions.delete(id); return false; }
+  return true;
+}
+function bearerOk(req) {
+  return (req.headers.authorization || '') === `Bearer ${TOKEN}`;
+}
 function authed(req) {
-  const h = req.headers.authorization || '';
-  if (h === `Bearer ${TOKEN}`) return true;
-  const url = new URL(req.url, 'http://x');
-  return url.searchParams.get('token') === TOKEN;
+  if (bearerOk(req)) return true;
+  if (sessionValid(req)) return true;
+  try {
+    const url = new URL(req.url, 'http://x');
+    return url.searchParams.get('token') === TOKEN;
+  } catch { return false; }
 }
 
 function handleRequest(req, res) {
   const url = new URL(req.url, 'http://x');
 
+  if (url.pathname === '/api/session' && req.method === 'POST') {
+    // A troca do token pelo cookie exige o Bearer no header (nunca pela URL).
+    if (!bearerOk(req)) { res.writeHead(401); return res.end('unauthorized'); }
+    const id = createSession();
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'set-cookie': `${SESSION_COOKIE}=${id}; HttpOnly; Path=/; Max-Age=${SESSION_TTL_MS / 1000}; SameSite=Lax`,
+    });
+    return res.end(JSON.stringify({ ok: true, expiresIn: SESSION_TTL_MS / 1000 }));
+  }
   if (url.pathname === '/api/events' && req.method === 'POST') {
     if (!authed(req)) { res.writeHead(401); return res.end('unauthorized'); }
     let body = '';
