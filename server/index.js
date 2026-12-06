@@ -244,7 +244,7 @@ function authed(req) {
   return url.searchParams.get('token') === TOKEN;
 }
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   const url = new URL(req.url, 'http://x');
 
   if (url.pathname === '/api/events' && req.method === 'POST') {
@@ -348,7 +348,15 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
     res.end(data);
   });
+}
+
+// Uma URL malformada (ex.: % inválido) fazia new URL/decodeURIComponent
+// explodir sem try/catch e derrubar o processo inteiro. Agora qualquer erro
+// no handler vira 400 e o servidor continua vivo.
+const server = http.createServer((req, res) => {
+  try { handleRequest(req, res); } catch { try { res.writeHead(400); res.end('bad request'); } catch {} }
 });
+server.on('clientError', (err, socket) => { try { socket.end('HTTP/1.1 400 Bad Request\r\n\r\n'); } catch {} });
 
 server.listen(PORT, HOST, () => {
   console.log(`pixel-office on http://${HOST}:${PORT}/?token=${TOKEN}`);
