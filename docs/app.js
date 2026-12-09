@@ -1,5 +1,6 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=12';
-import { initOfficeUI } from './ui.js?v=12';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=13';
+import { initOfficeUI } from './ui.js?v=13';
+import { createStage } from './zoom.js?v=13';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -7,24 +8,10 @@ canvas.width = COLS * TILE * SCALE;
 canvas.height = ROWS * TILE * SCALE;
 ctx.imageSmoothingEnabled = false;
 
-// tamanho visível calculado em JS (robusto no Safari do iPhone); no modo TV ocupa a tela toda
-function fit() {
-  const tv = document.body.classList.contains('po-tv');
-  const header = document.querySelector('header');
-  const hint = document.getElementById('hint');
-  const chrome = tv ? 0 : (header ? header.offsetHeight : 0) + (hint ? hint.offsetHeight : 0) + 8;
-  const vv = window.visualViewport;
-  const availW = Math.min(vv ? vv.width : window.innerWidth, tv ? Infinity : 1152);
-  const availH = Math.max(140, (vv ? vv.height : window.innerHeight) - chrome);
-  const ratio = canvas.width / canvas.height;
-  let w = availW, h = w / ratio;
-  if (h > availH) { h = availH; w = h * ratio; }
-  canvas.style.width = Math.round(w) + 'px';
-  canvas.style.height = Math.round(h) + 'px';
-}
-window.addEventListener('resize', fit);
-window.addEventListener('orientationchange', fit);
-if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+// tamanho/zoom calculados pelo palco rolável (zoom.js): no celular o
+// escritório abre em tela cheia e rola pros lados; o botão 🔍 cicla os modos
+const stage = createStage({ canvas, fullWidthTV: true });
+const fit = stage.fit;
 
 // PWA (avisos de aprovação no celular)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -131,6 +118,7 @@ function renderCatalog() {
 }
 
 document.getElementById('edit-btn').onclick = () => {
+  stage.setMode('fit'); // edição precisa do escritório inteiro visível, sem rolagem
   editMode = true; placingType = null; selectedId = null;
   renderCatalog();
   catalog.classList.add('open');
@@ -256,6 +244,7 @@ const ui = initOfficeUI({
   editActive: () => editMode,
   dayPhaseBase: () => { const d = new Date(); return (d.getHours() * 60 + d.getMinutes()) / 1440; },
   refit: fit,
+  zoomCycle: stage.cycle,
   applyLayout: async ({ rooms, objects }) => { // import da galeria/arquivo
     if (!authed && !token) return 'pra aplicar um escritório aqui precisa do token na URL';
     if (rooms) {

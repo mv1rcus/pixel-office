@@ -69,3 +69,18 @@ body.po-tv #po-tv-exit { display: block; }
 .po-hist-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; }
 .po-hist-row .tm { color: #bbb; }
 .po-sheet select, .po-sheet input[type=text], .po-sheet textarea { background: #23283a; color: #e8e8e8; border: 1px solid #3a4160; border-radius: 6px; padding: 6px; font: 12px monospace; box-sizing: border-box; }
+
+/* palco rolável do zoom (zoom.js): no celular o escritório fica grande e rola pros lados */
+body { overflow-x: hidden; }
+.po-stage { width: 100%; max-width: 100vw; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.po-stage canvas { display: block; max-width: none; }
+.po-stage.po-fit canvas { margin: 0 auto; }
+
+/* celular: barra de botões quebra linha e os alvos de toque crescem */
+#ui-actions { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  #ui-actions { gap: 8px; }
+  #ui-actions button { font-size: 15px; padding: 8px 11px; }
+  .po-sheet { font-size: 14px; }
+  .po-sheet .po-row { font-size: 13px; }
+}

@@ -1,30 +1,16 @@
-import { drawOffice, SCALE } from '../office.js?v=12';
-import { demoStateAt } from './demo-scene.js?v=12';
-import { initOfficeUI } from '../ui.js?v=12';
+import { drawOffice, SCALE } from '../office.js?v=13';
+import { demoStateAt } from './demo-scene.js?v=13';
+import { initOfficeUI } from '../ui.js?v=13';
+import { createStage } from '../zoom.js?v=13';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
-// Tamanho calculado em JS (não depende de min()/dvh/aspect-ratio do CSS):
-// o escritório ocupa a maior área que cabe na largura E na altura visíveis.
-function fit() {
-  const tv = document.body.classList.contains('po-tv');
-  const header = document.querySelector('header');
-  const leg = document.querySelector('.leg');
-  const chrome = tv ? 0 : (header ? header.offsetHeight : 0) + (leg ? leg.offsetHeight : 0) + 8;
-  const vv = window.visualViewport;
-  const availW = Math.min(vv ? vv.width : window.innerWidth, 1152);
-  const availH = Math.max(140, (vv ? vv.height : window.innerHeight) - chrome);
-  const ratio = 1152 / 672;
-  let w = availW, h = w / ratio;
-  if (h > availH) { h = availH; w = h * ratio; }
-  canvas.style.width = Math.round(w) + 'px';
-  canvas.style.height = Math.round(h) + 'px';
-}
-window.addEventListener('resize', fit);
-window.addEventListener('orientationchange', fit);
-if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+// Tamanho/zoom calculados pelo palco rolável (zoom.js): no celular o
+// escritório abre em tela cheia e rola pros lados; o botão 🔍 cicla os modos.
+const stage = createStage({ canvas });
+const fit = stage.fit;
 
 let overrideLayout = null; // escritório importado da galeria/arquivo na demo
 const ui = initOfficeUI({
@@ -34,6 +20,7 @@ const ui = initOfficeUI({
   // dia completo em 4 min na demo, começando de manhã (dá pra ver o ciclo inteiro)
   dayPhaseBase: () => (0.35 + performance.now() / 240000) % 1,
   refit: fit,
+  zoomCycle: stage.cycle,
   applyLayout: async ({ rooms, objects }) => { overrideLayout = { rooms, objects }; return null; },
 });
 fit();

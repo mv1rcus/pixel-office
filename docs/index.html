@@ -8,12 +8,16 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./assets/icon-180.png">
-<link rel="stylesheet" href="./ui.css?v=12">
+<link rel="stylesheet" href="./ui.css?v=13">
 <title>pixel office</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #14161c; color: #e8e8e8; font-family: monospace; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
   header { width: 100%; max-width: 1152px; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 12px 4px; box-sizing: border-box; gap: 8px; }
+  @media (max-width: 600px) {
+    header { flex-wrap: wrap; }
+    #ui-actions { flex-basis: 100%; margin-top: 6px; }
+  }
   h1 { font-size: 14px; margin: 0; letter-spacing: 1px; flex: 1; }
   #count { font-size: 12px; color: #9fb8ff; }
   #count::before { content: 'agentes: '; color: #888; }
@@ -70,6 +74,6 @@
   </div>
   <div id="save-msg"></div>
 </div>
-<script type="module" src="./app.js?v=12"></script>
+<script type="module" src="./app.js?v=13"></script>
 </body>
 </html>
