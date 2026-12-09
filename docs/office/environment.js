@@ -143,7 +143,14 @@ export function drawWall(ctx, night = 0, preset = null) {
   ctx.fillRect(15.35 * TILE + 10, 14, 5, 2);
 }
 
-export function drawDesk(ctx, dx, dy, active, status) {
+// cor de cada IA: caneca e adesivo na mesa (quem está sentado define)
+export const PROVIDER_COLORS = {
+  claude: '#d97757', gemini: '#6c8cff', codex: '#2fbf8f', cursor: '#e8e8e8', qwen: '#8e5be8',
+  copilot: '#8a5cf6', crush: '#ff6fb1', opencode: '#2dd4d4', aider: '#9acd32',
+};
+export function providerColor(provider) { return PROVIDER_COLORS[String(provider || '').toLowerCase()] || null; }
+
+export function drawDesk(ctx, dx, dy, active, status, extra = {}) {
   const x0 = dx * TILE - TILE, y0 = dy * TILE, w = TILE * 3;
   const cx = dx * TILE + 8; // desk center
 
@@ -164,6 +171,21 @@ export function drawDesk(ctx, dx, dy, active, status) {
   ctx.fillRect(cx - 9, y0 + 1, 18, 11);
   ctx.fillStyle = screens[status] || '#2e4a5a';
   ctx.fillRect(cx - 7, y0 + 3, 14, 7);
+  const pc = providerColor(extra.provider);
+  if (active && (status === 'typing' || status === 'working' || status === 'running')) {
+    // código rolando no monitor: linhas curtas que sobem
+    const t = extra.t || 0, seed = hash(`${dx},${dy}`);
+    ctx.fillStyle = 'rgba(10,30,50,.55)';
+    for (let i = 0; i < 4; i++) {
+      const row = (Math.floor(t / 220) + i + seed) % 4;
+      const len = 3 + (hash(`ln${seed},${Math.floor(t / 220) + i}`) % 8);
+      ctx.fillRect(cx - 6 + (i % 2) * 2, y0 + 3 + row * 2 - (row === 0 ? 0 : 0), Math.min(len, 11), 1);
+    }
+  } else if (active && status === 'reading') {
+    ctx.fillStyle = 'rgba(10,50,30,.5)';
+    for (let i = 0; i < 3; i++) ctx.fillRect(cx - 6, y0 + 4 + i * 2, 12 - i * 3, 1);
+  }
+  if (pc) { ctx.fillStyle = pc; ctx.fillRect(cx - 9, y0 + 11, 18, 1); } // faixa da IA embaixo da tela
   ctx.fillStyle = '#20262e';
   ctx.fillRect(cx - 1, y0 + 12, 2, 2);
 
@@ -172,11 +194,20 @@ export function drawDesk(ctx, dx, dy, active, status) {
   ctx.fillRect(cx - 8, y0 + 13, 16, 2);
 
   // coffee mug on some desks
-  if (hash(`mug${dx},${dy}`) % 2 === 0) {
-    ctx.fillStyle = '#fff';
+  if (pc && active || hash(`mug${dx},${dy}`) % 2 === 0) {
+    ctx.fillStyle = pc && active ? pc : '#fff';
     ctx.fillRect(x0 + 4, y0 + 3, 4, 4);
     ctx.fillStyle = '#ccc';
     ctx.fillRect(x0 + 8, y0 + 4, 1, 2);
+  }
+  if (pc && active) { // adesivo no canto da mesa
+    ctx.fillStyle = pc; ctx.fillRect(x0 + w - 9, y0 + 3, 5, 5);
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(x0 + w - 8, y0 + 4, 1, 1);
+  }
+  if (active && (extra.night || 0) > 0.25) { // luminária acesa: brilho quente na mesa
+    ctx.fillStyle = '#c9a24a'; ctx.fillRect(x0 + w - 14, y0 + 1, 2, 6); ctx.fillRect(x0 + w - 16, y0, 5, 2);
+    ctx.fillStyle = `rgba(255,214,130,${0.20 * extra.night})`; ctx.fillRect(x0 + 2, y0 - 6, w, 26);
+    ctx.fillStyle = `rgba(255,214,130,${0.14 * extra.night})`; ctx.fillRect(x0 + 8, y0 - 10, w - 12, 34);
   }
 }
 

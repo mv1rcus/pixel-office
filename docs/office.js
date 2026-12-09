@@ -499,7 +499,7 @@ export function drawOffice(ctx, state, t) {
       const P = positions.get(a.id);
       return P && P.phase === 'seat' && P.desk.x === d.x && P.desk.y === d.y;
     });
-    drawDesk(ctx, d.x, d.y, !!occupant, occupant ? occupant.status : 'idle');
+    drawDesk(ctx, d.x, d.y, !!occupant, occupant ? occupant.status : 'idle', { provider: occupant && occupant.provider, t, night });
   }
 
   // festinha de pizza: mesinha no corredor (quem está de bobeira já veio comer)
