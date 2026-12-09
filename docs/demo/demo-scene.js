@@ -72,6 +72,7 @@ export const DEMO_AGENTS = [
     id: 'codex:q7w8e9', provider: 'codex', label: 'codex', room: 'geral', desk: 0, offset: 4000,
     script: [
       S('running', 5000, 'Bash'), S('typing', 4200, 'apply_patch', '', 'server.js'),
+      S('error', 2500, '', 'build quebrou 💥'), S('typing', 2600, 'apply_patch', '', 'server.js'),
       S('done', 3000, '', 'deploy no ar 🚀'), S('idle', 9500), S('reading', 3200, 'grep'),
     ],
   },

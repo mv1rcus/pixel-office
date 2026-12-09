@@ -106,6 +106,7 @@ function paint(ctx, grid, px, py, pal, opts = {}) {
       let dy = 0, dx = 0;
       if (lookX && key === 'e') dx = lookX * PIX; // olhando pro lado (olhos deslocados)
       if (status === 'typing' && key === 'a') dy = (frame + (x < 6 ? 0 : 1)) % 2 === 0 ? -PIX : 0; // arms reach the keyboard, alternating
+      if ((status === 'cheer' || status === 'stretch') && key === 'a') dy = -2 * PIX; // comemorar/espreguiçar: braços pro alto
       if (status === 'reading' && key === 'a') dy = PIX;
       if (status === 'walk' && (y === 10 || y === 11)) { if ((walkFrame + (x < 6 ? 0 : 1)) % 2) continue; } // legs alternate
       ctx.fillStyle = pal[key] || '#f0f';
@@ -134,7 +135,21 @@ export function drawSeated(ctx, px, py, pal, opts = {}) {
     ctx.fillRect(px - 1, py + 4, 4, 2);
     ctx.fillRect(px + 21, py + 4, 4, 2);
   }
+  if (opts.status === 'cheer') { // comemora: faíscas subindo em volta da cabeça
+    const f = frame0(opts) % 4;
+    ctx.fillStyle = '#ffd54f';
+    ctx.fillRect(px - 3 + f, py - 6, 2, 2);
+    ctx.fillRect(px + 22 - f, py - 7, 2, 2);
+    ctx.fillStyle = '#7ee2a8';
+    ctx.fillRect(px + 10, py - 9 + (f % 2) * 2, 2, 2);
+  } else if (opts.status === 'error') { // gota de suor escorrendo
+    const f = frame0(opts) % 3;
+    ctx.fillStyle = '#7ec8ff';
+    ctx.fillRect(px + 20, py + 1 + f, 2, 2);
+    if (f === 2) ctx.fillRect(px + 20, py + 4, 2, 1);
+  }
 }
+function frame0(opts) { return opts.frame || 0; }
 
 export function drawStanding(ctx, px, py, pal, opts = {}) {
   paint(ctx, STAND, px, py, pal, opts);
