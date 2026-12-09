@@ -5,6 +5,8 @@
 Live demo: https://mv1rcus.github.io/pixel-office/demo/
 Repo: https://github.com/mv1rcus/pixel-office
 
+> Mídia / media: ../docs/assets/office.gif (hero) and ../docs/assets/styles.gif (10 styles).
+
 ## Single post (≤ 280 characters)
 
 My AI agents now work in a pixel-art office 🎮

@@ -1,136 +1,154 @@
 # pixel office
 
-> Um escritório em pixel art onde seus agentes de IA viram personagens animados — Claude Code, Gemini CLI, Codex, Cursor, Qwen Code e Copilot CLI, todos no mesmo escritório, direto do navegador (até do celular).
+**🇬🇧 English** · 🇧🇷 [Português](README.pt-BR.md)
 
-![pixel office animado](docs/assets/office.gif)
+> A pixel-art office where your AI coding agents become animated characters. Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI, Crush and OpenCode, all in one office, live in the browser (phone included).
+
+![animated pixel office](docs/assets/office.gif)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Node 18+](https://img.shields.io/badge/node-18%2B-blue.svg)
-![zero dependencias](https://img.shields.io/badge/depend%C3%AAncias-0-brightgreen.svg)
-[![demo ao vivo](https://img.shields.io/badge/demo-ao%20vivo-purple.svg)](https://mv1rcus.github.io/pixel-office/demo/)
+![zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)
+[![live demo](https://img.shields.io/badge/demo-live-purple.svg)](https://mv1rcus.github.io/pixel-office/demo/)
+[![CI](https://github.com/mv1rcus/pixel-office/actions/workflows/ci.yml/badge.svg)](https://github.com/mv1rcus/pixel-office/actions/workflows/ci.yml)
 
-Cada agente senta na sua mesa e trabalha de verdade: **digita** quando está escrevendo código, **lê** quando está pesquisando, mostra **!** quando precisa da sua aprovação e **✓** quando termina. A tela do monitor muda de cor com o status. Agente novo entra pela porta e senta numa mesa livre.
+Every agent sits at its own desk and shows what it is really doing: it **types** while writing code, **reads** while researching, raises a **!** when it needs your approval and a **✓** when it is done. When it goes idle, the character gets up and heads to the **games room** (pool, foosball, arcade, ping-pong, sofa), then walks back when work resumes. Agents can also talk through **speech bubbles**.
 
-Quando fica **ocioso**, o boneco levanta da mesa e vai se divertir na **sala de jogos** (sinuca, pebolim, fliperama, videogame, ping-pong, sofá) — e volta pro lugar quando o trabalho retoma. Agentes também podem **conversar por balões de fala** (evento `say`).
+**👉 [Try the live demo](https://mv1rcus.github.io/pixel-office/demo/)** (nothing to install, works on a phone).
 
-E mais:
+## Highlights
 
-- **Toque num boneco** pra ver o que ele está fazendo agora: ferramenta, arquivo e há quanto tempo.
-- **Placar do dia** 🏆: quanto tempo cada agente trabalhou x jogou.
-- **Aviso de aprovação** 🔔: som, título piscando e notificação quando um agente levanta o `!`.
-- **Dia e noite** 🌓: o escritório segue o relógio — de noite as luzes acendem, os monitores brilham e o neon fica mais forte.
-- **Temas sazonais** 🎀: Natal, Ano Novo, Carnaval, Páscoa, Festa Junina e Halloween, trocando sozinho pela data (ou escolha manualmente).
-- **Modo TV** 📺: tela cheia só com o escritório.
-- **Visual personalizado** 🎨: mude cabelo, roupa, boné e acessório de cada agente pela página.
-- **Estilos de escritório** 🏢: startup, hacker neon, cafeteria e espaço — cada um muda parede, piso e decoração.
-- **Pet do escritório** 🐾: gato ou cachorro (várias cores) passeando pelo corredor, tirando sonecas e dormindo de noite.
-- **Festinha de pizza** 🍕: de surpresa, chega uma entrega e quem está de bobeira vai comer junto no corredor.
-- **Comemoração de entrega** 🎉: chuva de confete quando um agente termina uma tarefa.
-- **Sons opcionais** 🔊: teclado, bolinha de sinuca e sininho de tarefa pronta — desligados por padrão, liga no botão.
-- **Compartilhar** 📤: imagem (PNG) ou vídeo de 4s do escritório direto pro WhatsApp, ou baixa o arquivo.
-- **Galeria da comunidade** 🏙: exporte seu escritório em JSON, importe o dos outros e mande o seu por pull request pra pasta [`docs/gallery/`](docs/gallery/).
+- **Live status per agent.** Tap a character to see the tool, the file and how long it has been doing it.
+- **10 office styles** 🏢: default, startup, hacker neon, cafeteria, space, beach, zen forest, cyberpunk, library, under the sea and wild west. Each one changes the walls, floor, windows and decoration.
 
-O escritório é dividido em **salas configuráveis** (ex.: Código, Design, Jogos) — cada agente senta na sala dele. A aparência dos bonecos é gerada do id do agente: tons de pele, 5 cabelos, cores de roupa e acessórios (boné, fone, óculos), tudo procedural. A decoração é sua: **catálogo de 19 objetos** e modo edição com arrastar-e-soltar, direto do celular.
+  ![office styles](docs/assets/styles.gif)
+- **Launch an agent from the page** ➕: pick the AI, a folder and a task, and the agent walks in. Off by default (see [Launch agents from the page](#launch-agents-from-the-page)).
+- **Daily scoreboard** 🏆 (work vs play vs idle, tasks done) and a **90-day history** 📅 saved on the server.
+- **Smart phone alerts** 🔔: approval needed, task done, error, agent stuck. Never one alert per step.
+- **Seasonal themes** 🎀 (Christmas, New Year, Carnival, Easter, June festival, Halloween), **day and night** 🌓, **TV mode** 📺, **battery saver** 🔋.
+- **Office pets** 🐾, **pizza party** 🍕 and **confetti** 🎉 when a task finishes, optional **sounds** 🔊.
+- **Customizable**: rooms you create and rename, a 19-item furniture catalog with drag-and-drop edit mode, per-agent looks (hair, clothes, cap, accessory).
+- **Share** 📤 a PNG or a 4-second video, or export your layout as JSON to the community [gallery](docs/gallery/).
+- **Zero dependencies**, Node 18+, and **100% procedural art** (every sprite is drawn by code, nothing copied, no license worries). MIT.
 
-Inspirado no [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) (MIT), mas feito do zero para ser **multi-IA desde o primeiro dia** e com **arte 100% procedural** (nenhum asset copiado, zero problema de licença).
+Inspired by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) (MIT), but built from scratch to be **multi-AI from day one**.
 
-## Demo ao vivo (sem configurar nada)
+## Quick start (about one minute)
 
-**👉 [mv1rcus.github.io/pixel-office/demo/](https://mv1rcus.github.io/pixel-office/demo/)**
-
-A pasta [`docs/demo/`](docs/demo/) é uma simulação 100% client-side com agentes falsos de vários tipos trabalhando, pedindo aprovação, conversando e indo jogar — pra entender o conceito em 10 segundos.
-
-No seu fork: Settings → Pages → *Deploy from a branch* → pasta **`/docs`** → sua demo fica em `https://SEU_USUARIO.github.io/pixel-office/demo/`.
-
-## IAs suportadas
-
-| IA | Como conecta | Status |
-|---|---|---|
-| Claude Code | hooks em `~/.claude/settings.json` | ✅ completo |
-| Gemini CLI | hooks em `~/.gemini/settings.json` | ✅ completo |
-| Codex CLI (ChatGPT) | `.codex/hooks.json` | ✅ completo |
-| Cursor | `.cursor/hooks.json` (funciona até em cloud agents) | ✅ completo |
-| Qwen Code | hooks em `~/.qwen/settings.json` (mesmo formato do Claude) | ✅ completo |
-| Copilot CLI (GitHub) | `~/.copilot/hooks/pixel-office.json` | ✅ completo |
-| Chat web (ChatGPT/Grok/Gemini site) | não expõe eventos de agente | ❌ sem suporte |
-| Aider | sem hooks de ciclo de vida (issue Aider-AI/aider#2045) | ❌ sem suporte |
-| Goose | ferramentas via MCP; o agente não emite ciclo de vida | ❌ sem suporte |
-| OpenCode | só via plugin JS dedicado (não implementado) | ❌ sem suporte |
-
-Adicionar uma nova IA = ensinar o hook dela a mandar um POST. Ver [Formato do evento](#formato-do-evento).
-
-## Instalação rápida (um comando, hooks configurados sozinhos)
-
-**1. Sobe o servidor** (só precisa de Node 18+, nenhuma dependência):
+**1. Start the server** (Node 18+ is the only requirement):
 
 ```bash
 npx github:mv1rcus/pixel-office start
-# imprime: pixel-office on http://0.0.0.0:8787/?token=SEU_TOKEN  ← abra essa URL
+# prints: pixel-office on http://0.0.0.0:8787/?token=YOUR_TOKEN   <- open this URL
 ```
 
-**2. Liga suas IAs** (num segundo terminal, ou depois):
+**2. Connect your AIs** (second terminal, or later):
 
 ```bash
 npx github:mv1rcus/pixel-office init
 ```
 
-O `init` pergunta a URL e o token e **grava os hooks nas configs das IAs que você tiver** (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI, Crush, OpenCode), sem apagar nada do que já existe. Rodar de novo só atualiza as entradas do pixel-office. Também funciona não-interativo: `npx github:mv1rcus/pixel-office init --url http://SEU_SERVIDOR:8787 --token SEU_TOKEN --all --yes`.
-
-**Nunca usou Node?** Guia do zero:
-
-1. Instale o Node 18+ (nodejs.org, botão LTS — ou `brew install node` no Mac).
-2. Rode o comando **1** acima e deixe a janela aberta: é o servidor.
-3. Abra no navegador a URL que ele imprimiu (no celular da mesma Wi-Fi, use o IP do computador no lugar de `localhost`).
-4. Rode o comando **2** pra ligar suas IAs e pronto: cada agente vira um boneco.
-5. Sem PC? O servidor roda em qualquer free tier (Render, Fly, Oracle Cloud) e os CLIs rodam no GitHub Codespaces — veja [Sem PC (só celular)](#sem-pc-só-celular).
-
-Prefere configurar na mão? Ver [Ligando cada IA](#ligando-cada-ia).
-
-
-## Salas
-
-Até 4 salas, cada uma com 2 mesas. Dois jeitos de configurar:
-
-1. **Pela página**: botão `⚙ salas` (funciona no celular) — adicionar, remover, renomear e trocar a cor de cada sala. Salva no servidor e todo mundo vendo a página recebe na hora.
-2. **Por arquivo**: copie `rooms.json.example` para `rooms.json` e edite (id, nome, cor). O servidor lê ao iniciar.
-
-Uma sala pode ser marcada como `"kind": "games"` — ela vira a **sala de jogos**: sem mesas, e pra lá que os agentes ociosos vão se divertir. Ninguém trabalha sentado nela.
-
-Para mandar um agente para uma sala, use a variável `OFFICE_ROOM` no ambiente onde o CLI roda (ou o campo `room` no evento):
+`init` asks for the URL and token and **writes the hooks into the configs of the AIs you have** (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI, Crush, OpenCode) without touching anything else. Running it again only updates the pixel-office entries. Non-interactive version:
 
 ```bash
-export OFFICE_ROOM=design   # ids do rooms.json; sala desconhecida cai na primeira
+npx github:mv1rcus/pixel-office init --url http://YOUR_SERVER:8787 --token YOUR_TOKEN --all --yes
 ```
 
-## Objetos e modo edição
+**New to Node?**
 
-Botão `✏️ editar` na página: catálogo com 19 objetos procedurais — cadeira, **cadeira gamer**, planta, estante, impressora, bebedouro, quadro-branco, quadro, tapete, sofá, puff, geladeira, máquina de café, sinuca, pebolim, fliperama, TV, ping-pong e neon. Toque no objeto, toque no lugar; arraste pra mover; apague o selecionado. Salva no servidor (`layout.json`) e sincroniza com todo mundo na hora.
+1. Install Node 18+ (nodejs.org, LTS button, or `brew install node` on a Mac).
+2. Run command **1** above and keep the window open: that is the server.
+3. Open the URL it printed. From a phone on the same Wi-Fi, use the computer's IP instead of `localhost`.
+4. Run command **2** to connect your AIs. Each agent becomes a character.
+5. No computer? See [Deploy](#deploy-open-it-from-anywhere) and [Phone only](#phone-only).
 
-## Agentes conversando (balões)
+Prefer to wire things by hand? See [Connecting each AI](#connecting-each-ai).
 
-Sempre visível na demo. No uso real, o escritório **não inventa conversa**: balões só aparecem quando um evento `say` chega — o que cada IA consegue mandar de verdade:
+## Supported AIs
 
-| IA | Balão com as palavras reais do agente | Como |
+| AI | How it connects | Status |
 |---|---|---|
-| Claude Code | ✅ | hook `Stop` recebe `transcript_path` — [`hooks/examples/claude-say-stop.js`](hooks/examples/claude-say-stop.js) lê a última mensagem do assistente e posta |
-| Codex CLI | ✅ | `notify` no `config.toml` recebe JSON com `last-assistant-message` — [`hooks/examples/codex-say-notify.js`](hooks/examples/codex-say-notify.js) |
-| Gemini CLI | ⚠️ manual | hooks cobrem ferramentas/sessão; balão via `say` manual (abaixo) |
-| Cursor | ⚠️ manual | idem |
-| Qwen Code | ⚠️ manual | idem |
-| Copilot CLI | ⚠️ manual | idem |
+| Claude Code | hooks in `~/.claude/settings.json` | ✅ full |
+| Gemini CLI | hooks in `~/.gemini/settings.json` | ✅ full |
+| Codex CLI | `~/.codex/hooks.json` | ✅ full |
+| Cursor | `.cursor/hooks.json` (works with cloud agents too) | ✅ full |
+| Qwen Code | hooks in `~/.qwen/settings.json` (same format as Claude) | ✅ full |
+| Copilot CLI | `~/.copilot/hooks/pixel-office.json` | ✅ full |
+| Crush | hooks in `~/.config/crush/crush.json` | ✅ full |
+| OpenCode | JS plugin in `~/.config/opencode/plugins/` | ✅ full |
+| Aider | only a "waiting for you" notification | ⚠️ partial |
+| Web chats (ChatGPT, Grok, Gemini site) | no agent events exposed | ❌ not possible |
+| Goose | tools over MCP, no lifecycle events | ❌ not supported |
 
-Envio manual (ou por orquestradores tipo tmux/CI):
+Adding a new AI means teaching its hook to send one POST. See [Event format](#event-format).
+
+## Deploy (open it from anywhere)
+
+The server is plain Node with no dependencies, so any container host works:
+
+- **Render (one click):** [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mv1rcus/pixel-office). `render.yaml` creates the service and generates `OFFICE_TOKEN`. Open `https://YOUR-APP.onrender.com/?token=YOUR_TOKEN` (the token is under *Environment*). On the free plan the service sleeps when idle and history is wiped on restart.
+- **Fly.io:** `fly launch --copy-config --now`, then `fly secrets set OFFICE_TOKEN=$(openssl rand -base64 18)`. `fly.toml` mounts a volume at `/data` for rooms, layout and history.
+- **Any Docker host:** `docker build -t pixel-office . && docker run -p 8787:8787 -e OFFICE_TOKEN=a-secret -v office-data:/data pixel-office`.
+- **GitHub Codespaces:** `.devcontainer/` starts the server on port 8787 by itself.
+- **Cloudflare:** not for the server (Workers cannot run this Node server with SSE and local files). The static **demo** can live on Cloudflare Pages or GitHub Pages.
+
+Then point your AIs at the public URL: set `OFFICE_URL` and `OFFICE_TOKEN`, or run `npx github:mv1rcus/pixel-office init --url https://YOUR-APP --token YOUR_TOKEN --all --yes`.
+
+Health check for hosts: `GET /healthz` returns `ok` without auth.
+
+### Phone only
+
+Run the CLIs in **GitHub Codespaces** (free, in the browser) or **Cursor Cloud Agents** (they run the repo's hooks), host the server on any free tier, and open the office in iPhone Safari.
+
+## Launch agents from the page
+
+With `OFFICE_ALLOW_LAUNCH=1` on the server, a **➕** button appears. Choose the AI (Claude Code, Gemini, Codex, Qwen, Copilot, OpenCode or Crush), a folder, a room and a task. The server runs that AI in one-shot mode (`claude -p`, `gemini -p`, `codex exec`, ...) in that folder, already wired to the office, and the character walks in.
+
+![new agent form](docs/assets/launch-sheet.png)
+
+**Security.** Anyone who can open the page can then run commands on the server machine, so this is **off by default**. Only turn it on for a server you own. It only opens folders inside `OFFICE_LAUNCH_ROOT` (default: your home folder), only runs the fixed list of AIs, uses no shell (the task is passed as an argument) and allows at most 5 at a time.
+
+## Rooms
+
+Up to 4 rooms with 2 desks each. Two ways to set them up:
+
+1. **From the page**: the `⚙ salas` button (works on a phone) to add, remove, rename and recolor rooms. It saves on the server and everyone watching updates instantly.
+2. **From a file**: copy `rooms.json.example` to `rooms.json` and edit it (id, name, color). The server reads it on start.
+
+A room can be marked `"kind": "games"`. It becomes the **games room**: no desks, and idle agents go there to play.
+
+To send an agent to a room, set `OFFICE_ROOM` where the CLI runs (or use the `room` field of the event):
+
+```bash
+export OFFICE_ROOM=design   # ids from rooms.json; an unknown room falls back to the first one
+```
+
+## Objects and edit mode
+
+The `✏️ editar` button opens a catalog of 19 procedural objects: chair, **gaming chair**, plant, bookshelf, printer, water cooler, whiteboard, picture, rug, sofa, puff, fridge, coffee machine, pool table, foosball, arcade, TV, ping-pong and neon sign. Tap an object, tap a spot, drag to move, delete the selected one. It saves on the server (`layout.json`) and syncs live.
+
+## Agents talking (speech bubbles)
+
+In real use the office **never invents conversation**: bubbles only appear when a `say` event arrives, which is what each AI can truly send:
+
+| AI | Bubble with the agent's real words | How |
+|---|---|---|
+| Claude Code | ✅ | the `Stop` hook gets `transcript_path`; [`hooks/examples/claude-say-stop.js`](hooks/examples/claude-say-stop.js) reads the last assistant message and posts it |
+| Codex CLI | ✅ | `notify` in `config.toml` receives JSON with `last-assistant-message`: [`hooks/examples/codex-say-notify.js`](hooks/examples/codex-say-notify.js) |
+| Gemini CLI, Cursor, Qwen Code, Copilot CLI | ⚠️ manual | hooks cover tools and sessions; send a `say` yourself (below) |
+
+Manual send (or from tmux/CI orchestrators):
 
 ```bash
 curl -X POST $OFFICE_URL/api/events -H "Authorization: Bearer $OFFICE_TOKEN" \
   -H 'content-type: application/json' \
-  -d '{"provider":"claude","sessionId":"abc123","kind":"say","message":"revisando seu PR"}'
-# ou: OFFICE_SAY="terminei!" node hooks/hook.js claude say
+  -d '{"provider":"claude","sessionId":"abc123","kind":"say","message":"reviewing your PR"}'
+# or: OFFICE_SAY="done!" node hooks/hook.js claude say
 ```
 
-O balão fica ~6s sobre a cabeça do agente, na mesa ou na sala de jogos.
+The bubble stays about 6 seconds over the agent's head, at the desk or in the games room.
 
-## Como funciona
+## How it works
 
 ```
 Claude Code ─┐
@@ -138,127 +156,101 @@ Gemini CLI  ─┤
 Codex CLI   ─┤  hooks (HTTP POST /api/events)
 Cursor      ─┤          │
 Qwen Code   ─┤
-Copilot CLI ─┘          ▼
+Copilot ... ─┘          ▼
                 pixel-office server (Node, zero deps)
                         │  SSE /api/stream
                         ▼
-               página web (canvas, mobile-first)
+               web page (canvas, mobile-first)
 ```
 
-Cada CLI de IA tem um sistema de **hooks**: scripts que rodam em eventos do agente (início de sessão, uso de ferramenta, pedido de permissão, fim do turno). O hook universal [`hooks/hook.js`](hooks/hook.js) normaliza o evento e manda pro servidor, que transmite o estado pra página em tempo real.
+Each AI CLI has a **hooks** system: scripts that run on agent events (session start, tool use, permission request, end of turn). The universal hook [`hooks/hook.js`](hooks/hook.js) normalizes the event and posts it to the server, which streams the state to the page in real time.
 
-## Rodando
+## Running
 
-Requisito: Node.js 18+. Nenhuma dependência pra instalar.
+Requirement: Node.js 18+. Nothing to install.
 
 ```bash
 npm start
-# imprime: pixel-office on http://0.0.0.0:8787/?token=SEU_TOKEN
+# prints: pixel-office on http://0.0.0.0:8787/?token=YOUR_TOKEN
 ```
 
-Abra a URL no navegador (celular incluso, dá pra adicionar à tela de início como app). O `token` é obrigatório para ver e para os hooks postarem — trate a URL como segredo.
+Open the URL in a browser (phone included; you can add it to the home screen as an app). The `token` is required both to view and for hooks to post, so treat the URL as a secret.
 
-### Login sem token na URL (recomendado)
+### Sign-in without the token in the URL (recommended)
 
-Na primeira visita com `?token=...`, a página troca o token por um cookie de sessão (`POST /api/session` com `Authorization: Bearer <token>`) e remove o token da URL. O cookie é HttpOnly, vale 7 dias e depois disso o navegador continua logado sem o token na URL — nada dele fica no histórico. Os hooks continuam usando o Bearer normalmente. O `?token=` continua funcionando por compatibilidade, mas evite compartilhar ou favoritar a URL com o token.
+On the first visit with `?token=...` the page swaps the token for a session cookie (`POST /api/session` with `Authorization: Bearer <token>`) and removes it from the URL. The cookie is HttpOnly and lasts 7 days, so nothing stays in your browser history. Hooks keep using the Bearer token. `?token=` still works for compatibility, but avoid sharing or bookmarking that URL.
 
-### Ligando cada IA
+### Connecting each AI
 
-No ambiente onde o CLI roda:
+In the environment where the CLI runs:
 
 ```bash
-export OFFICE_URL=http://SEU_SERVIDOR:8787
-export OFFICE_TOKEN=SEU_TOKEN
+export OFFICE_URL=http://YOUR_SERVER:8787
+export OFFICE_TOKEN=YOUR_TOKEN
 ```
 
-Depois copie o exemplo pronto de [`hooks/examples/`](hooks/examples/) para a config de cada CLI:
+Then copy the ready-made example from [`hooks/examples/`](hooks/examples/) into each CLI's config:
 
-| IA | Destino |
+| AI | Destination |
 |---|---|
 | Claude Code | `~/.claude/settings.json` |
 | Gemini CLI | `~/.gemini/settings.json` |
-| Codex | `~/.codex/hooks.json` (aprove em `/hooks` depois) |
-| Cursor | `.cursor/hooks.json` na raiz do projeto |
+| Codex | `~/.codex/hooks.json` (approve it in `/hooks` afterwards) |
+| Cursor | `.cursor/hooks.json` at the project root |
 | Qwen Code | `~/.qwen/settings.json` |
 | Copilot CLI | `~/.copilot/hooks/pixel-office.json` |
-| Crush | `~/.config/crush/crush.json` (exemplo: [`hooks/examples/crush.json`](hooks/examples/crush.json)) |
-| OpenCode | copie [`hooks/examples/opencode.pixel-office.js`](hooks/examples/opencode.pixel-office.js) para `~/.config/opencode/plugins/pixel-office.js` |
-| Aider (parcial) | `notifications_command: "node hooks/hook.js aider Notification"` no `~/.aider.conf.yml` |
+| Crush | `~/.config/crush/crush.json` ([example](hooks/examples/crush.json)) |
+| OpenCode | copy [`hooks/examples/opencode.pixel-office.js`](hooks/examples/opencode.pixel-office.js) to `~/.config/opencode/plugins/pixel-office.js` |
+| Aider (partial) | `notifications_command: "node hooks/hook.js aider Notification"` in `~/.aider.conf.yml` |
 
-### Sem PC (só celular)
+## Phone alerts (only what matters)
 
-Os CLIs rodam no **GitHub Codespaces** (grátis, no navegador) ou em **Cursor Cloud Agents** (que executam os hooks do próprio repo). O servidor fica num free tier qualquer (Oracle Cloud, Render, Fly). O escritório abre no Safari do iPhone.
+The 🔔 button lets you pick when to be alerted: **approval pending** 🖐, **task done** ✅, **error** ⚠️ or **agent stuck** 🧊 (10 minutes without leaving a working status). Never one alert per step. The office **plays a sound**, **blinks the tab title** and sends a **system notification** when the browser allows it. Real iPhone limit: web system notifications only work if you **add the app to the home screen** (Safari, Share, Add to Home Screen) and allow notifications. With the page open in any browser, sound and the blinking title already work. With the app fully closed there is no push without an APNs server (out of scope for a free setup).
 
-## Estrutura
+## Event format
 
-```
-server/index.js        servidor HTTP + SSE + estado dos agentes
-bin/init.js            instalador: configura os hooks das IAs sozinho (npx github:mv1rcus/pixel-office)
-docs/                  página web (também é o site do GitHub Pages)
-docs/office.js         desenho do escritório e dos personagens (puro, testável)
-docs/ui.js             popover, placar, avisos, sons, dia/noite, temas, estilos, pets, modo TV, editor de visual
-docs/app.js            ligação navegador: SSE -> canvas
-docs/index.html        página mobile-first (instalável como app/PWA)
-docs/demo/             demo estática com agentes simulados (a fonte do GIF acima)
-docs/assets/           GIF, imagem do README e ícones do app
-hooks/hook.js          hook universal: node hook.js <provider> <evento>
-hooks/examples/        configs prontas para cada CLI (inclui plugin do OpenCode) + exemplos de balão (say)
-rooms.json.example     exemplo de configuração de salas
-test/render.js         renderiza o escritório headless (npm run render-test)
-test/gif.js            gera o GIF animado do README (node test/gif.js)
-```
-
-## Avisos no celular (só o que importa)
-
-Botão 🔔 na página: escolha quando ser avisado — **aprovação pendente** 🖐, **tarefa pronta** ✅, **erro** ⚠️ ou **agente travado** 🧊 (10min sem sair de um status de trabalho). Nunca um aviso por passo do agente. O escritório **toca um som**, **pisca o título da aba** e manda **notificação do sistema** quando o navegador permite. Limite real no iPhone: notificação de sistema web só funciona se você **adicionar o app à tela de início** (Safari → compartilhar → adicionar à tela de início) e permitir notificações; com a página aberta em qualquer navegador, o som e o título piscando já funcionam. Com o app completamente fechado não existe push sem servidor APNs (fora do escopo gratuito).
-
-## Formato do evento
-
-POST `/api/events` com `Authorization: Bearer TOKEN`:
+`POST /api/events` with `Authorization: Bearer TOKEN`:
 
 ```json
-{ "provider": "nome-da-ia", "sessionId": "id", "kind": "toolStart", "tool": "Write", "category": "write", "room": "codigo", "file": "src/auth.js" }
+{ "provider": "ai-name", "sessionId": "id", "kind": "toolStart", "tool": "Write", "category": "write", "room": "code", "file": "src/auth.js" }
 ```
 
 `kind`: `sessionStart` · `toolStart` · `toolEnd` · `turnEnd` · `permissionRequest` · `sessionEnd` · `subagentStart` · `subagentEnd` · `progress` · `error` · `say`
-`category`: `read` (lendo) · `run` (rodando comando) · `write` (digitando)
-`message`: texto do balão (só no `say`, até 120 caracteres)
-`file`: arquivo alvo da ferramenta (opcional; aparece no toque do boneco)
+`category`: `read` (reading) · `run` (running a command) · `write` (typing)
+`message`: bubble text (only for `say`, up to 120 characters)
+`file`: target file of the tool (optional; shown when you tap the character)
+
+## Project layout
+
+```
+server/index.js        HTTP server + SSE + agent state
+server/launch.js       "new agent" launcher (off by default)
+bin/init.js            installer: wires the AIs' hooks (npx github:mv1rcus/pixel-office)
+docs/                  web page (also the GitHub Pages site)
+docs/office.js         drawing of the office and characters (pure, testable)
+docs/ui.js, docs/ui/   popover, scoreboard, alerts, sounds, themes, styles, pets, launch, editor
+docs/app.js            browser glue: SSE -> canvas
+docs/demo/             static demo with simulated agents (source of the GIFs above)
+hooks/hook.js          universal hook: node hook.js <provider> <event>
+hooks/examples/        ready-made config for each CLI, plus speech bubble examples
+Dockerfile, render.yaml, fly.toml, .devcontainer/   deploy
+test/                  node:test suites, headless renderer (npm run render-test), GIF script
+```
 
 ## Roadmap
 
-- [x] salas configuráveis (editor na página + rooms.json)
-- [x] sala de jogos com agentes ociosos indo se divertir
-- [x] catálogo de objetos pra decorar (19 itens) com modo edição touch
-- [x] balões de fala (evento `say`, com palavras reais no Claude e no Codex)
-- [x] demo estática pro GitHub Pages
-- [x] personalizar personagens pela página (cabelo, roupa, boné...)
-- [x] tocar no boneco pra ver ferramenta/arquivo/tempo atual
-- [x] placar do dia (trabalho x diversão por agente)
-- [x] aviso de aprovação no celular (som + título + notificação)
-- [x] ciclo dia/noite com luzes e neon
-- [x] temas sazonais automáticos (Natal, Ano Novo, Carnaval, Páscoa, Junina, Halloween)
-- [x] modo TV (tela cheia)
-- [x] instalador que configura os hooks sozinho (`npx github:mv1rcus/pixel-office`)
-- [x] temas prontos de escritório (startup, hacker neon, cafeteria, espaço)
-- [x] pets passeando e dormindo pelo escritório
-- [x] eventos divertidos (pizza de surpresa, confete de tarefa pronta)
-- [x] sons opcionais (teclado, sinuca, sininho) com botão liga/desliga
-- [x] botão compartilhar (imagem/vídeo curto do escritório)
-- [x] galeria da comunidade (exportar/importar layout JSON, pasta gallery/)
-- [x] mais IAs de código (só as com hook real: Qwen Code, Copilot CLI, Crush e OpenCode; Aider tem só "esperando você"; Goose ficou de fora por não ter hook real)
-- [x] estatísticas do dia completas (trabalho x diversão x parado + tarefas concluídas)
-- [x] histórico de sessões salvo no servidor (o que rolou nos dias anteriores)
-- [x] avisos espertos no celular (aprovação, tarefa pronta, erro, travado — você escolhe)
-- [x] modo econômico de bateria (animação a ~12fps)
-- [x] instalação num comando só (`npx github:mv1rcus/pixel-office start`) + guia do zero no README
-- [ ] criar agente pela página (lançar sessão num diretório)
-- [ ] deploy 1-clique (Render/Fly/Cloudflare)
+- [x] configurable rooms, games room, 19-item catalog with touch edit mode
+- [x] speech bubbles (real words for Claude and Codex), static demo
+- [x] character looks, tap for details, daily scoreboard, 90-day history
+- [x] smart phone alerts, day/night, seasonal themes, TV mode, battery saver
+- [x] 10 office styles, pets, pizza party, confetti, sounds, share, gallery
+- [x] one-command install and 8 supported AI CLIs
+- [x] launch an agent from the page
+- [x] deploy: Docker, Render one-click, Fly.io, Codespaces
+- [x] full English README
 
-## English summary
+Ideas and PRs are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-A pixel-art office where your AI CLI agents (Claude Code, Gemini CLI, Codex, Cursor, Qwen Code, Copilot CLI, Crush, OpenCode) become animated characters, live in the browser (works on phones). One-command install (`npx github:mv1rcus/pixel-office start`), per-agent daily stats, server-side session history, smart phone alerts (approval / done / error / stuck) and a battery-saver mode. Hooks report what each agent is doing; idle agents get up and go play in the games room (pool, foosball, arcade, TV); speech bubbles come from real agent output (Claude transcript hook, Codex notify) or the `say` API. Zero dependencies, Node 18+, all art procedural (MIT). Try the [live demo](https://mv1rcus.github.io/pixel-office/demo/) — no setup needed. Docs above are in Portuguese; each CLI hook example in [`hooks/examples/`](hooks/examples/) is self-explanatory.
+## License and credits
 
-## Licença e créditos
-
-[MIT](LICENSE). Ideia inspirada pelo [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) de Pablo De Lucca (MIT) — este projeto não copia código nem assets: toda a arte é desenhada por código.
+[MIT](LICENSE). Idea inspired by [Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents) by Pablo De Lucca (MIT). This project copies no code or assets: all art is drawn by code.

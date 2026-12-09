@@ -8,7 +8,7 @@ import { hash, mixHex, rrect } from './utils.js';
 
 // ---- presets de escritório --------------------------------------------------
 // state.preset: 'startup' | 'hacker' | 'cafeteria' | 'espaco' | ''/undefined = padrão.
-export const PRESETS = ['startup', 'hacker', 'cafeteria', 'espaco'];
+export const PRESETS = ['startup', 'hacker', 'cafeteria', 'espaco', 'praia', 'zen', 'cyberpunk', 'biblioteca', 'mar', 'oeste'];
 function presetPal(preset) {
   switch (preset) {
     case 'startup':
@@ -19,6 +19,18 @@ function presetPal(preset) {
       return { wall: '#f3e3c8', base: '#d8c4a2', floor: null, seam: 'rgba(120,60,40,.25)' }; // floor null = xadrez
     case 'espaco':
       return { wall: '#0b1026', base: '#141a33', floor: ['#39404f', '#3d4453', '#363d4b', '#404756'], seam: 'rgba(150,170,220,.18)', skyD: '#05070f', skyN: '#05070f' };
+    case 'praia':
+      return { wall: '#bfeaf0', base: '#e8d9a8', floor: ['#ecd9a0', '#e8d39a', '#f0dfa9', '#e4cf94'], seam: 'rgba(170,140,80,.18)', skyD: '#7fd0f0', skyN: '#1a2a5a' };
+    case 'zen':
+      return { wall: '#e6eddc', base: '#b9c4a4', floor: ['#c9c99a', '#cdcd9f', '#c4c493', '#d0d0a4'], seam: 'rgba(90,100,50,.28)', skyD: '#d9efd2', skyN: '#1a2a2a' };
+    case 'cyberpunk':
+      return { wall: '#1a0f2e', base: '#2a1148', floor: ['#1b1530', '#1e1736', '#181229', '#211a3a'], seam: 'rgba(255,0,200,.16)', skyD: '#2b0f4a', skyN: '#0a0420', star: 'rgba(255,90,220,' };
+    case 'biblioteca':
+      return { wall: '#5a3a26', base: '#3b2416', floor: ['#7a5232', '#7e5636', '#744c2d', '#825a3a'], seam: 'rgba(30,15,5,.35)', skyD: '#c9a86a', skyN: '#14102a' };
+    case 'mar':
+      return { wall: '#1d5f8f', base: '#16456b', floor: ['#c9b98a', '#cdbd8f', '#c3b383', '#d1c194'], seam: 'rgba(40,90,120,.22)', skyD: '#2a8fc4', skyN: '#0b2c52' };
+    case 'oeste':
+      return { wall: '#a8764a', base: '#6e4527', floor: ['#9a6a3e', '#a07042', '#946436', '#a67646'], seam: 'rgba(50,25,8,.35)', skyD: '#f2c98a', skyN: '#2a1a3a' };
     default: return null;
   }
 }

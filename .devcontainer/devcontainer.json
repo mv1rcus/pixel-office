@@ -1,0 +1,7 @@
+{
+  "name": "pixel-office",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "forwardPorts": [8787],
+  "portsAttributes": { "8787": { "label": "pixel office", "onAutoForward": "notify" } },
+  "postStartCommand": "nohup node server/index.js > /tmp/pixel-office.log 2>&1 &"
+}

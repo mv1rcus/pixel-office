@@ -6,7 +6,7 @@ export const W = COLS * TILE * SCALE;
 export const H = ROWS * TILE * SCALE;
 
 function hex(c) {
-  if (c.startsWith('#')) { let h = c.slice(1); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 255]; }
+  if (c.startsWith('#')) { let h = c.slice(1); if (h.length === 3) h = h.split('').map(ch => ch + ch).join(''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) : 255]; }
   const m = c.match(/rgba?\(([^)]+)\)/);
   if (m) { const [r, g, b, a] = m[1].split(',').map(Number); return [r, g, b, a === undefined ? 255 : Math.round(a * 255)]; }
   return [255, 0, 255, 255];

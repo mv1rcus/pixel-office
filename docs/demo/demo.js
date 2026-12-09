@@ -1,6 +1,6 @@
-import { drawOffice, SCALE } from '../office.js?v=11';
-import { demoStateAt } from './demo-scene.js?v=11';
-import { initOfficeUI } from '../ui.js?v=11';
+import { drawOffice, SCALE } from '../office.js?v=12';
+import { demoStateAt } from './demo-scene.js?v=12';
+import { initOfficeUI } from '../ui.js?v=12';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');

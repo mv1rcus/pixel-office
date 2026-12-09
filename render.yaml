@@ -1,0 +1,10 @@
+# Deploy 1-clique no Render: https://render.com/deploy?repo=https://github.com/mv1rcus/pixel-office
+services:
+  - type: web
+    name: pixel-office
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: OFFICE_TOKEN
+        generateValue: true   # o Render cria o token; veja em Environment

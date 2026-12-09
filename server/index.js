@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { launchAgent, listLaunches, capabilities } from './launch.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(__dirname, '..', 'docs'); // also the GitHub Pages site (demo/ works there standalone)
@@ -309,6 +310,33 @@ function handleRequest(req, res) {
         res.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok }));
       } catch { res.writeHead(400); res.end('bad json'); }
+    });
+    return;
+  }
+
+  if (url.pathname === '/healthz') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+
+  if (url.pathname === '/api/capabilities') {
+    if (!authed(req)) { res.writeHead(401); return res.end('unauthorized'); }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify(capabilities()));
+  }
+
+  if (url.pathname === '/api/launch') {
+    if (!authed(req)) { res.writeHead(401); return res.end('unauthorized'); }
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ launches: listLaunches() }));
+    }
+    if (req.method !== 'POST' || !String(req.headers['content-type'] || '').includes('application/json')) { res.writeHead(415); return res.end('json only'); }
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 2e4) req.destroy(); });
+    req.on('end', () => {
+      let r;
+      try { r = launchAgent(JSON.parse(body || '{}'), { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN }); }
+      catch { r = { ok: false, status: 400, error: 'bad json' }; }
+      res.writeHead(r.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(r.ok ? { ok: true, launch: r.launch } : { ok: false, error: r.error }));
     });
     return;
   }
