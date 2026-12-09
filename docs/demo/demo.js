@@ -44,6 +44,8 @@ function loop(t) {
   lastState.weather = ui.getWeather();
   // na demo a festinha de pizza vem mais cedo e volta sempre (no uso real é surpresa)
   lastState.party = (t % 90000) >= 25000 && (t % 90000) < 70000 ? { type: 'pizza' } : null;
+  // no fim do ciclo todo mundo zera as tarefas junto: festa de confete por alguns segundos
+  if ((t % 90000) >= 78000) for (const a of lastState.agents) a.status = 'done';
   if (overrideLayout) {
     if (overrideLayout.rooms) lastState.rooms = overrideLayout.rooms;
     if (overrideLayout.objects) lastState.objects = overrideLayout.objects;

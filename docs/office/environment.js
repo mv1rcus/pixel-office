@@ -192,6 +192,23 @@ function drawWeather(ctx, x, y, w, h, weather, t, wx, night) {
   }
 }
 
+// festa de tarefas zeradas: chuva de confete no escritório inteiro + faixa
+export function drawPartyConfetti(ctx, t) {
+  const W = COLS * TILE, H = ROWS * TILE;
+  const cores = ['#ffd54f', '#ff6fb1', '#59d6ff', '#7ee2a8', '#b39ddb', '#ff8a65'];
+  for (let i = 0; i < 70; i++) {
+    const x = (hash(`cf${i}`) % W) + Math.round(Math.sin(t / 350 + i) * 4);
+    const y = (hash(`cf2${i}`) + t / 6) % H;
+    ctx.fillStyle = cores[i % cores.length];
+    ctx.fillRect(x, y, 3, 2);
+    if (i % 3 === 0) ctx.fillRect(x + 1, y - 2, 1, 1);
+  }
+  rrect(ctx, W / 2 - 38, TILE * 2 + 2, 76, 11, 3, 'rgba(20,22,28,.88)');
+  ctx.fillStyle = '#ffd54f';
+  ctx.font = '6px monospace';
+  ctx.fillText('TUDO PRONTO!', W / 2 - 22, TILE * 2 + 10);
+}
+
 // cor de cada IA: caneca e adesivo na mesa (quem está sentado define)
 export const PROVIDER_COLORS = {
   claude: '#d97757', gemini: '#6c8cff', codex: '#2fbf8f', cursor: '#e8e8e8', qwen: '#8e5be8',
