@@ -7,7 +7,7 @@
   "bin": { "pixel-office": "bin/init.js" },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test test/server.test.js test/ui-smoke.test.js test/launch.test.js test/real-state.test.js test/zoom.test.js",
+    "test": "node --test test/server.test.js test/ui-smoke.test.js test/launch.test.js test/real-state.test.js test/zoom.test.js test/characters.test.js",
     "render-test": "node test/render.js"
   },
   "engines": { "node": ">=18" }

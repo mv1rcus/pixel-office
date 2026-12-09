@@ -467,7 +467,11 @@ export function drawOffice(ctx, state, t) {
         // sentando: corpo desce na cadeira numa transição rápida
         drawStanding(ctx, Math.round(P.x), Math.round(P.y) - Math.round((1 - P.sitP) * 3), pal, { frame, status: 'idle' });
       } else {
-        const st = a.status === 'working' ? 'typing' : a.status === 'done' || a.status === 'error' ? 'idle' : a.status;
+        const stretch = a.status === 'idle' && ((t + (hash(a.id) % 7) * 1700) % 14000) < 1600; // espreguiçada de vez em quando
+        const st = a.status === 'working' ? 'typing'
+          : a.status === 'done' ? 'cheer'
+          : a.status === 'error' ? 'error'
+          : stretch ? 'stretch' : a.status;
         drawSeated(ctx, Math.round(P.x), Math.round(P.y), pal, { frame, status: st });
       }
     } else if (P.phase === 'standup') {
