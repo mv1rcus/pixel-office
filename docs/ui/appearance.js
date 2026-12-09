@@ -42,7 +42,7 @@ export function createAppearance(ctx) {
     };
 
     // ---- estilo do escritório (preset) ------------------------------------------
-    const PRESET_PT = { padrao: '🏠 padrão', startup: '🚀 startup', hacker: '💚 hacker neon', cafeteria: '☕ cafeteria', espaco: '🪐 espaço' };
+    const PRESET_PT = { padrao: '🏠 padrão', startup: '🚀 startup', hacker: '💚 hacker neon', cafeteria: '☕ cafeteria', espaco: '🪐 espaço', praia: '🏖 praia', zen: '🎋 floresta zen', cyberpunk: '🌃 cyberpunk', biblioteca: '📚 biblioteca', mar: '🐠 fundo do mar', oeste: '🤠 velho oeste' };
     const presetSheet = mkSheet('po-preset');
     modes.preset = localStorage.getItem('po_preset') || 'padrao';
     if (!PRESET_PT[modes.preset]) modes.preset = 'padrao';

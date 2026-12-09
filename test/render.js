@@ -12,7 +12,7 @@ const T0 = Number(process.env.DEMO_T || 0);
 const ctx = makeCtx();
 const state = DEMO_STATE(T0);
 if (process.env.DEMO_PHASE) state.dayPhase = Number(process.env.DEMO_PHASE); // 0..1 (0 = meia-noite)
-if (process.env.DEMO_PRESET) state.preset = process.env.DEMO_PRESET; // startup|hacker|cafeteria|espaco
+if (process.env.DEMO_PRESET) state.preset = process.env.DEMO_PRESET; // startup|hacker|cafeteria|espaco|praia|zen|cyberpunk|biblioteca|mar|oeste
 if (process.env.DEMO_PET) { const [kind, color] = process.env.DEMO_PET.split(':'); state.pet = { kind, color }; }
 if (process.env.DEMO_PARTY) state.party = { type: process.env.DEMO_PARTY }; // pizza
 seedLeisure(state, T0);

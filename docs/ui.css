@@ -68,3 +68,4 @@ body.po-tv #po-tv-exit { display: block; }
 .po-hist-day .d { font-size: 11px; color: #9fb8ff; margin-bottom: 4px; }
 .po-hist-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; }
 .po-hist-row .tm { color: #bbb; }
+.po-sheet select, .po-sheet input[type=text], .po-sheet textarea { background: #23283a; color: #e8e8e8; border: 1px solid #3a4160; border-radius: 6px; padding: 6px; font: 12px monospace; box-sizing: border-box; }

@@ -6,14 +6,14 @@
 
 import { TILE, COLS, ROWS, DOOR, layoutRooms, deskPos } from './office/constants.js';
 import { characterPalette, drawSeated, drawStanding } from './office/characters.js';
-import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble } from './office/environment.js';
-import { WORKING_STATES, computeLeisure, routePath, buildTimeline, timelineAt, agentPace, agentStride, WALK_SPEED, WALK_MS, WALK_STRIDE, GREET_MS, SIT_MS, STAND_MS, leisure, drawSayBubble, agentBubble, PIZZA_SPOT } from './office/movement.js';
+import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble } from './office/environment.js?v=12';
+import { WORKING_STATES, IDLE_DELAY_MS, computeLeisure, routePath, buildTimeline, timelineAt, agentPace, agentStride, WALK_SPEED, WALK_MS, WALK_STRIDE, GREET_MS, SIT_MS, STAND_MS, leisure, drawSayBubble, agentBubble, PIZZA_SPOT } from './office/movement.js';
 import { autoTheme, drawTheme } from './office/themes.js';
 import { hash, shade, mixHex, smooth, rrect } from './office/utils.js';
 
 export { TILE, COLS, ROWS, SCALE, DOOR, DEFAULT_ROOMS, layoutRooms, deskPos } from './office/constants.js';
 export { setLooks, LOOK_OPTIONS, characterPalette } from './office/characters.js';
-export { PRESETS, OBJECT_CATALOG, drawObject, drawBubble } from './office/environment.js';
+export { PRESETS, OBJECT_CATALOG, drawObject, drawBubble } from './office/environment.js?v=12';
 export { WORKING_STATES, seedLeisure } from './office/movement.js';
 export { THEMES, autoTheme } from './office/themes.js';
 
@@ -239,6 +239,124 @@ function drawPresetDecor(ctx, preset, t, night) {
   }
 }
 
+
+function drawPresetDecor2(ctx, preset, t, night) {
+  const W = COLS * TILE;
+  if (preset === 'praia') {
+    // ondinhas no rodapé da parede + guarda-sol e estrela-do-mar
+    for (let x = 0; x < W; x += 12) {
+      const w = Math.floor(t / 400 + x / 12) % 2;
+      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x, TILE * 2 - 5 + w, 8, 1);
+      ctx.fillStyle = 'rgba(60,170,210,.6)'; ctx.fillRect(x + 3, TILE * 2 - 4 - w, 7, 1);
+    }
+    const ux = Math.round(23.2 * TILE), uy = Math.round(11.6 * TILE);
+    ctx.fillStyle = '#7a5a33'; ctx.fillRect(ux + 14, uy + 6, 2, 26);
+    ctx.fillStyle = '#e34a4a'; ctx.fillRect(ux, uy, 30, 6); ctx.fillRect(ux + 4, uy - 3, 22, 3);
+    ctx.fillStyle = '#fff'; ctx.fillRect(ux + 8, uy, 6, 6); ctx.fillRect(ux + 20, uy, 6, 6);
+    ctx.fillStyle = '#f08a3c'; ctx.fillRect(ux - 4, uy + 36, 6, 2); ctx.fillRect(ux - 3, uy + 34, 2, 6);
+    const sx = Math.round(0.8 * TILE), sy = Math.round(13.5 * TILE);
+    ctx.fillStyle = '#e8734a'; ctx.fillRect(sx + 2, sy, 3, 7); ctx.fillRect(sx, sy + 2, 7, 3); ctx.fillRect(sx + 1, sy + 1, 5, 5);
+    // palmeira
+    const px = Math.round(0.4 * TILE), py = Math.round(11.8 * TILE);
+    ctx.fillStyle = '#7a5a33'; ctx.fillRect(px + 8, py + 8, 4, 22);
+    ctx.fillStyle = '#2e9e4d'; ctx.fillRect(px, py + 4, 10, 4); ctx.fillRect(px + 10, py + 4, 10, 4); ctx.fillRect(px + 4, py, 12, 4);
+  } else if (preset === 'zen') {
+    // bambu nas laterais, lanternas, pedras e seixos
+    for (const bx of [Math.round(0.4 * TILE), Math.round(23.4 * TILE)]) {
+      for (let i = 0; i < 3; i++) {
+        const x = bx + i * 5, h = 24 + i * 8 + (hash(`bb${i}`) % 6);
+        ctx.fillStyle = i % 2 ? '#6fa14a' : '#86b95c'; ctx.fillRect(x, 12 * TILE + 24 - h + 6, 3, h);
+        ctx.fillStyle = '#4d7a2f';
+        for (let k = 6; k < h; k += 9) ctx.fillRect(x, 12 * TILE + 30 - h + k, 3, 1);
+      }
+    }
+    for (const lx of [5, 13.5, 20.5]) {
+      const x = Math.round(lx * TILE);
+      ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x, 0, 1, 12);
+      ctx.fillStyle = '#e8d9a8'; ctx.fillRect(x - 5, 12, 11, 12);
+      ctx.fillStyle = '#d94f3d'; ctx.fillRect(x - 5, 12, 11, 2); ctx.fillRect(x - 5, 22, 11, 2);
+      if (night > 0.1) { ctx.fillStyle = `rgba(255,220,130,${0.22 * night})`; ctx.fillRect(x - 10, 10, 21, 18); }
+    }
+    ctx.fillStyle = '#8c8c86'; ctx.fillRect(Math.round(11.3 * TILE), Math.round(13.6 * TILE), 10, 6); ctx.fillRect(Math.round(11.6 * TILE), Math.round(13.3 * TILE), 6, 3);
+    ctx.fillStyle = '#e9e9e4'; ctx.fillRect(Math.round(12.2 * TILE), Math.round(13.9 * TILE), 3, 2);
+  } else if (preset === 'cyberpunk') {
+    // neon rosa/ciano na parede + letreiros + chuva leve nas janelas
+    ctx.fillStyle = 'rgba(255,0,200,.8)'; ctx.fillRect(0, TILE * 2 - 1, W, 1);
+    ctx.fillStyle = 'rgba(0,230,255,.8)'; ctx.fillRect(0, TILE * 2 - 4, W, 1);
+    for (const wx of [2, 10, 18]) {
+      ctx.fillStyle = 'rgba(40,10,80,.9)';
+      for (let b = 0; b < 6; b++) { const h = 4 + (hash(`cb${wx},${b}`) % 12); ctx.fillRect(wx * TILE + b * 10 + 2, 5 + 22 - h - 5, 8, h); }
+      for (let i = 0; i < 6; i++) {
+        const col = wx * TILE + 3 + (hash(`rn${wx},${i}`) % 58), yy = 5 + ((Math.floor(t / 70) + i * 5) % 20);
+        ctx.fillStyle = 'rgba(160,200,255,.7)'; ctx.fillRect(col, yy, 1, 3);
+      }
+    }
+    const blink = Math.floor(t / 500) % 6 !== 0;
+    ctx.fillStyle = blink ? '#ff2bd6' : '#7a1766'; ctx.fillRect(Math.round(6.8 * TILE), 8, 2 * TILE, 3); ctx.fillRect(Math.round(6.8 * TILE), 8, 3, 18); ctx.fillRect(Math.round(6.8 * TILE), 23, 2 * TILE, 3);
+    ctx.fillStyle = '#19e6ff'; ctx.fillRect(Math.round(15.6 * TILE), 8, 14, 14); ctx.fillStyle = '#1a0f2e'; ctx.fillRect(Math.round(15.6 * TILE) + 3, 11, 8, 8);
+    ctx.fillStyle = 'rgba(255,0,200,.10)'; ctx.fillRect(0, 2 * TILE, W, 14);
+  } else if (preset === 'biblioteca') {
+    // estantes cheias na parede, lâmpadas verdes de leitura e escada
+    for (let x = 6; x < W - 6; x += 18) {
+      if ((x > 6.5 * TILE && x < 9.2 * TILE) || (x > 15.2 * TILE && x < 17.4 * TILE)) continue;
+      for (let r = 0; r < 2; r++) {
+        ctx.fillStyle = '#2d1a0e'; ctx.fillRect(x, 4 + r * 13, 16, 12);
+        for (let b = 0; b < 6; b++) {
+          const c = ['#b23a48', '#3b6ea5', '#e0a100', '#2e8b57', '#7a4aa8', '#d9d2c0'][hash(`bk${x},${r},${b}`) % 6];
+          ctx.fillStyle = c; ctx.fillRect(x + 1 + b * 2.5, 6 + r * 13 + (b % 2), 2, 9 - (b % 2));
+        }
+      }
+    }
+    for (const lx of [6, 14, 22]) {
+      const x = Math.round(lx * TILE);
+      ctx.fillStyle = '#1f6b43'; ctx.fillRect(x - 5, TILE * 2 + 2, 12, 4); ctx.fillStyle = '#c9a24a'; ctx.fillRect(x, TILE * 2 + 6, 2, 3);
+      ctx.fillStyle = `rgba(255,230,150,${0.10 + 0.08 * night})`; ctx.fillRect(x - 10, TILE * 2 + 6, 22, 26);
+    }
+    ctx.fillStyle = '#6a4a2a'; const lx = Math.round(0.6 * TILE), ly = Math.round(12.4 * TILE);
+    ctx.fillRect(lx, ly, 3, 34); ctx.fillRect(lx + 14, ly, 3, 34);
+    for (let k = 0; k < 4; k++) ctx.fillRect(lx, ly + 4 + k * 9, 17, 3);
+  } else if (preset === 'mar') {
+    // bolhas subindo, peixes nadando, algas e estrela-do-mar
+    for (let i = 0; i < 16; i++) {
+      const bx = hash(`bu${i}`) % W, per = 5000 + (hash(`bp${i}`) % 3000);
+      const by = (TILE * 15) - ((t + i * 1100) % per) / per * TILE * 14;
+      ctx.fillStyle = 'rgba(220,245,255,.55)'; ctx.fillRect(bx, Math.round(by), 3, 3);
+      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(bx, Math.round(by), 1, 1);
+    }
+    for (let i = 0; i < 3; i++) {
+      const dir = i % 2 ? -1 : 1, per = 14000 + i * 3000;
+      let fx = ((t + i * 5000) % per) / per * (W + 40) - 20; if (dir < 0) fx = W - fx;
+      const fy = Math.round((3 + i * 1.1) * TILE) + Math.round(Math.sin(t / 500 + i) * 2);
+      ctx.fillStyle = ['#ff9a3c', '#ffd54f', '#ff6f91'][i];
+      ctx.fillRect(fx, fy, 9, 5); ctx.fillRect(fx - dir * 4, fy + 1, 4, 3); ctx.fillStyle = '#fff'; ctx.fillRect(fx + (dir > 0 ? 6 : 1), fy + 1, 2, 2);
+    }
+    for (const ax of [0.5, 22.6, 11.2]) {
+      const x = Math.round(ax * TILE), y = 14 * TILE;
+      ctx.fillStyle = '#2e9e6a';
+      for (let k = 0; k < 3; k++) { const sw = Math.round(Math.sin(t / 600 + k + ax) * 1); ctx.fillRect(x + k * 4 + sw, y - 10 - k * 3, 2, 10 + k * 3); }
+    }
+    ctx.fillStyle = 'rgba(60,160,220,.10)'; ctx.fillRect(0, 2 * TILE, W, TILE * 14);
+  } else if (preset === 'oeste') {
+    // portinhola de saloon, cartaz de procurado, cacto, feno e rodapé de tábuas
+    for (let x = 0; x < W; x += 16) { ctx.fillStyle = 'rgba(40,20,5,.35)'; ctx.fillRect(x, 0, 1, TILE * 2 - 3); }
+    ctx.fillStyle = '#e8d9a8'; ctx.fillRect(Math.round(23.2 * TILE), 6, 16, 20);
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(Math.round(23.2 * TILE) + 2, 8, 12, 2); ctx.fillRect(Math.round(23.2 * TILE) + 4, 12, 8, 8);
+    ctx.fillStyle = '#3a2412'; ctx.fillRect(Math.round(23.2 * TILE) + 5, 13, 6, 3);
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(Math.round(23.2 * TILE) + 3, 22, 10, 2);
+    const hx = Math.round(0.6 * TILE), hy = Math.round(13.2 * TILE);
+    ctx.fillStyle = '#d9b44a'; ctx.fillRect(hx, hy, 20, 8); ctx.fillStyle = '#b8932f';
+    for (let k = 0; k < 5; k++) ctx.fillRect(hx + k * 4, hy + 2, 1, 6);
+    const cx = Math.round(23.4 * TILE), cy = Math.round(13 * TILE);
+    ctx.fillStyle = '#3f8f4a'; ctx.fillRect(cx + 4, cy - 14, 5, 22); ctx.fillRect(cx, cy - 8, 4, 3); ctx.fillRect(cx, cy - 12, 3, 7); ctx.fillRect(cx + 9, cy - 6, 4, 3); ctx.fillRect(cx + 11, cy - 10, 3, 7);
+    ctx.fillStyle = '#b23a48'; ctx.fillRect(cx + 2, cy + 8, 10, 6);
+    // poeira rolando (bola de feno) no corredor
+    const bx = ((t / 12) % (W + 40)) - 20, by = 14 * TILE + 4 + Math.round(Math.abs(Math.sin(t / 150)) * -4);
+    ctx.fillStyle = '#a07a3a'; ctx.fillRect(bx, by, 7, 6); ctx.fillStyle = '#7a5a2a'; ctx.fillRect(bx + 1, by + 2, 5, 1);
+    // pôr do sol dourado
+    ctx.fillStyle = 'rgba(255,170,60,.07)'; ctx.fillRect(0, 2 * TILE, W, TILE * 14);
+  }
+}
+
 // ---- pets --------------------------------------------------------------------
 // state.pet: { kind: 'cat'|'dog', color: '<hex ou nome>' } | null.
 export const PETS = {
@@ -436,7 +554,7 @@ export function drawOffice(ctx, state, t) {
   // decoração sazonal (automática pela data, ou escolhida na página)
   const theme = state.theme === '' ? null : (state.theme || autoTheme());
   if (theme) drawTheme(ctx, theme, t, night);
-  if (preset) drawPresetDecor(ctx, preset, t, night);
+  if (preset) { drawPresetDecor(ctx, preset, t, night); drawPresetDecor2(ctx, preset, t, night); }
   drawPets(ctx, state, t, night);
 
   if (night > 0.03) drawNight(ctx, night, laidOut, positions, state);

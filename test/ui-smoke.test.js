@@ -101,8 +101,8 @@ test('init devolve a API pública e os getters padrão', () => {
   assert.equal(ui.getPreset(), undefined); // padrão
   assert.equal(ui.getPet(), null); // sem pet
   assert.equal(ui.getSaver(), false);
-  // 11 botões do topo + botão de sair da TV
-  assert.equal(createdEls.filter(e => e.tagName === 'BUTTON').length, 12);
+  // 12 botões do topo + botão de sair da TV
+  assert.equal(createdEls.filter(e => e.tagName === 'BUTTON').length, 13);
   // folhas registradas
   for (const id of ['po-theme', 'po-preset', 'po-pet', 'po-share', 'po-card', 'po-score', 'po-hist', 'po-look', 'po-bell']) {
     assert.ok(sheetById(id), id);
