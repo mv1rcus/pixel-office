@@ -6,7 +6,7 @@
 
 import { TILE, COLS, ROWS, DOOR, layoutRooms, deskPos } from './office/constants.js';
 import { characterPalette, drawSeated, drawStanding } from './office/characters.js';
-import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble } from './office/environment.js?v=14';
+import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble, drawPartyConfetti } from './office/environment.js?v=14';
 import { WORKING_STATES, IDLE_DELAY_MS, computeLeisure, routePath, buildTimeline, timelineAt, agentPace, agentStride, WALK_SPEED, WALK_MS, WALK_STRIDE, GREET_MS, SIT_MS, STAND_MS, leisure, drawSayBubble, agentBubble, PIZZA_SPOT } from './office/movement.js';
 import { autoTheme, drawTheme } from './office/themes.js';
 import { hash, shade, mixHex, smooth, rrect } from './office/utils.js';
@@ -440,6 +440,9 @@ export function drawOffice(ctx, state, t) {
   const laidOut = layoutRooms(state.rooms);
   const night = nightFactor(state.dayPhase);
   const preset = state.preset || null;
+  // festa: alguém entregou e não sobrou ninguém trabalhando/esperando
+  const allDone = agents.length > 0 && agents.some(a => a.status === 'done') &&
+    agents.every(a => a.status === 'done' || a.status === 'idle');
 
   drawWall(ctx, night, preset, t, state.weather);
   drawFloor(ctx, preset);
@@ -468,7 +471,8 @@ export function drawOffice(ctx, state, t) {
         drawStanding(ctx, Math.round(P.x), Math.round(P.y) - Math.round((1 - P.sitP) * 3), pal, { frame, status: 'idle' });
       } else {
         const stretch = a.status === 'idle' && ((t + (hash(a.id) % 7) * 1700) % 14000) < 1600; // espreguiçada de vez em quando
-        const st = a.status === 'working' ? 'typing'
+        const st = allDone ? 'cheer'
+          : a.status === 'working' ? 'typing'
           : a.status === 'done' ? 'cheer'
           : a.status === 'error' ? 'error'
           : stretch ? 'stretch' : a.status;
@@ -562,4 +566,5 @@ export function drawOffice(ctx, state, t) {
   drawPets(ctx, state, t, night);
 
   if (night > 0.03) drawNight(ctx, night, laidOut, positions, state);
+  if (allDone) drawPartyConfetti(ctx, t);
 }
