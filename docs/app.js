@@ -1,6 +1,6 @@
-import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=13';
-import { initOfficeUI } from './ui.js?v=13';
-import { createStage } from './zoom.js?v=13';
+import { TILE, COLS, ROWS, SCALE, DEFAULT_ROOMS, OBJECT_CATALOG, drawOffice } from './office.js?v=14';
+import { initOfficeUI } from './ui.js?v=14';
+import { createStage } from './zoom.js?v=14';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -280,6 +280,7 @@ function loop(t) {
   state.theme = ui.getTheme();
   state.preset = ui.getPreset();
   state.pet = ui.getPet();
+  state.weather = ui.getWeather();
   drawOffice(ctx, state, t);
   drawEditOverlay();
 }

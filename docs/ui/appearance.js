@@ -3,7 +3,7 @@
 // exporta/importa o escritório inteiro). Valores salvos no aparelho.
 
 export function createAppearance(ctx) {
-  const { shell, themeBtn, presetBtn, petBtn } = ctx;
+  const { shell, themeBtn, presetBtn, petBtn, weatherBtn } = ctx;
   const { mkSheet, closeSheets } = shell;
   const modes = { theme: 'auto', preset: 'padrao', pet: 'none' };
 
@@ -105,5 +105,35 @@ export function createAppearance(ctx) {
     };
 
 
-  return { getTheme, getPreset, getPet, modes, PRESET_PT, PET_PT, THEME_PT };
+    // ---- clima na janela ----------------------------------------------------------
+    const WEATHER_PT = { none: '☀️ sem clima (sol e lua normais)', nublado: '☁️ nublado', chuva: '🌧 chuva', neve: '❄️ neve', tempestade: '⛈ tempestade' };
+    const weatherSheet = mkSheet('po-weather');
+    modes.weather = localStorage.getItem('po_weather') || 'none';
+    if (!WEATHER_PT[modes.weather]) modes.weather = 'none';
+    function getWeather() { return modes.weather === 'none' ? undefined : modes.weather; }
+    function renderWeatherSheet() {
+      let html = `<h2>clima na janela <button class="po-x" type="button">✕</button></h2>` +
+        `<div class="po-empty">só muda o que se vê pelas janelas; o dia/noite continua pelo relógio.</div><div class="po-swatches">`;
+      for (const [id, label] of Object.entries(WEATHER_PT)) {
+        html += `<button type="button" class="txt ${modes.weather === id ? 'sel' : ''}" data-w="${id}">${label}</button>`;
+      }
+      html += `</div><div class="po-actions"><button type="button" class="po-act" data-act="done">pronto</button></div>`;
+      weatherSheet.innerHTML = html;
+      weatherSheet.querySelector('.po-x').onclick = () => weatherSheet.classList.remove('open');
+      weatherSheet.querySelector('[data-act=done]').onclick = () => weatherSheet.classList.remove('open');
+      weatherSheet.querySelectorAll('[data-w]').forEach(b => {
+        b.onclick = () => {
+          modes.weather = b.dataset.w;
+          try { localStorage.setItem('po_weather', modes.weather); } catch {}
+          renderWeatherSheet();
+        };
+      });
+    }
+    weatherBtn.onclick = () => {
+      const open = !weatherSheet.classList.contains('open');
+      closeSheets(open ? weatherSheet : null);
+      if (open) { renderWeatherSheet(); weatherSheet.classList.add('open'); }
+    };
+
+  return { getTheme, getPreset, getPet, getWeather, modes, PRESET_PT, PET_PT, THEME_PT, WEATHER_PT };
 }
