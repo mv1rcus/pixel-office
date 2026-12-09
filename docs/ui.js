@@ -4,16 +4,16 @@
 // Fachada: a UI vive nos módulos em docs/ui/ (format, sheets, appearance,
 // scoreboard, history, looks, alerts, share); aqui ficam só a montagem,
 // o popover do agente, o modo TV, o modo econômico e o dia/noite.
-import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=13';
-import { STATUS_PT, fmtDur, esc } from './ui/format.js?v=13';
-import { createShell } from './ui/sheets.js?v=13';
-import { createAppearance } from './ui/appearance.js?v=13';
-import { createScoreboard } from './ui/scoreboard.js?v=13';
-import { createHistory } from './ui/history.js?v=13';
-import { createLooks } from './ui/looks.js?v=13';
-import { createAlerts } from './ui/alerts.js?v=13';
-import { createShare } from './ui/share.js?v=13';
-import { createLaunch } from './ui/launch.js?v=13';
+import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=14';
+import { STATUS_PT, fmtDur, esc } from './ui/format.js?v=14';
+import { createShell } from './ui/sheets.js?v=14';
+import { createAppearance } from './ui/appearance.js?v=14';
+import { createScoreboard } from './ui/scoreboard.js?v=14';
+import { createHistory } from './ui/history.js?v=14';
+import { createLooks } from './ui/looks.js?v=14';
+import { createAlerts } from './ui/alerts.js?v=14';
+import { createShare } from './ui/share.js?v=14';
+import { createLaunch } from './ui/launch.js?v=14';
 
 export function initOfficeUI(opts) {
   const { canvas, getState, editActive } = opts;
@@ -39,6 +39,7 @@ export function initOfficeUI(opts) {
   const saverBtn = shell.mkBtn('🔋', 'modo econômico: gasta menos bateria (animação mais lenta)');
   const soundBtn = shell.mkBtn('🔇', 'sons do escritório: teclado, sinuca e sininho de tarefa pronta');
   const dayBtn = shell.mkBtn('🌓', 'dia/noite: toque pra alternar automático/dia/noite');
+  const weatherBtn = shell.mkBtn('🌦️', 'clima na janela: nublado, chuva, neve ou tempestade');
   const themeBtn = shell.mkBtn('🎀', 'tema sazonal do escritório');
   const presetBtn = shell.mkBtn('🏢', 'estilo do escritório');
   const petBtn = shell.mkBtn('🐾', 'pet do escritório');
@@ -51,7 +52,7 @@ export function initOfficeUI(opts) {
   const ctx = {
     canvas, getState, now, opts, shell,
     agentPositions, WORKING_STATES, drawOffice, TILE, COLS, ROWS, SCALE, LOOK_OPTIONS,
-    themeBtn, presetBtn, petBtn, zoomBtn, scoreBtn, histBtn, bellBtn, saverBtn, soundBtn, dayBtn, shareBtn, tvBtn, launchBtn,
+    themeBtn, presetBtn, petBtn, weatherBtn, zoomBtn, scoreBtn, histBtn, bellBtn, saverBtn, soundBtn, dayBtn, shareBtn, tvBtn, launchBtn,
     looks, saveLooks, agentById,
   };
 
@@ -73,6 +74,7 @@ export function initOfficeUI(opts) {
   ctx.getTheme = appearance.getTheme;
   ctx.getPreset = appearance.getPreset;
   ctx.getPet = appearance.getPet;
+  ctx.getWeather = appearance.getWeather;
   ctx.appearance = appearance;
 
   // ---- dia/noite ---------------------------------------------------------------
@@ -201,6 +203,7 @@ export function initOfficeUI(opts) {
     getTheme: appearance.getTheme,
     getPreset: appearance.getPreset,
     getPet: appearance.getPet,
+    getWeather: appearance.getWeather,
     getSaver: () => saverOn,
     openCard: (id) => { cardAgentId = id; shell.closeSheets(card); renderCard(); card.classList.add('open'); },
     open_score: () => scoreboard.open(),

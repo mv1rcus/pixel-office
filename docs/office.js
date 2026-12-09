@@ -6,14 +6,14 @@
 
 import { TILE, COLS, ROWS, DOOR, layoutRooms, deskPos } from './office/constants.js';
 import { characterPalette, drawSeated, drawStanding } from './office/characters.js';
-import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble } from './office/environment.js?v=13';
+import { drawFloor, drawWall, drawRoom, drawObject, drawDesk, drawChair, drawBubble } from './office/environment.js?v=14';
 import { WORKING_STATES, IDLE_DELAY_MS, computeLeisure, routePath, buildTimeline, timelineAt, agentPace, agentStride, WALK_SPEED, WALK_MS, WALK_STRIDE, GREET_MS, SIT_MS, STAND_MS, leisure, drawSayBubble, agentBubble, PIZZA_SPOT } from './office/movement.js';
 import { autoTheme, drawTheme } from './office/themes.js';
 import { hash, shade, mixHex, smooth, rrect } from './office/utils.js';
 
 export { TILE, COLS, ROWS, SCALE, DOOR, DEFAULT_ROOMS, layoutRooms, deskPos } from './office/constants.js';
 export { setLooks, LOOK_OPTIONS, characterPalette } from './office/characters.js';
-export { PRESETS, OBJECT_CATALOG, drawObject, drawBubble } from './office/environment.js?v=13';
+export { PRESETS, OBJECT_CATALOG, drawObject, drawBubble } from './office/environment.js?v=14';
 export { WORKING_STATES, seedLeisure } from './office/movement.js';
 export { THEMES, autoTheme } from './office/themes.js';
 
@@ -441,7 +441,7 @@ export function drawOffice(ctx, state, t) {
   const night = nightFactor(state.dayPhase);
   const preset = state.preset || null;
 
-  drawWall(ctx, night, preset);
+  drawWall(ctx, night, preset, t, state.weather);
   drawFloor(ctx, preset);
   for (const room of laidOut) drawRoom(ctx, room);
   for (const o of (state.objects || [])) drawObject(ctx, o, t);

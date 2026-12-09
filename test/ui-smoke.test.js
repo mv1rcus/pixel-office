@@ -102,10 +102,10 @@ test('init devolve a API pública e os getters padrão', () => {
   assert.equal(ui.getPreset(), undefined); // padrão
   assert.equal(ui.getPet(), null); // sem pet
   assert.equal(ui.getSaver(), false);
-  // 13 botões do topo (com o de zoom) + botão de sair da TV
-  assert.equal(createdEls.filter(e => e.tagName === 'BUTTON').length, 14);
+  // 14 botões do topo (zoom e clima inclusos) + botão de sair da TV
+  assert.equal(createdEls.filter(e => e.tagName === 'BUTTON').length, 15);
   // folhas registradas
-  for (const id of ['po-theme', 'po-preset', 'po-pet', 'po-share', 'po-card', 'po-score', 'po-hist', 'po-look', 'po-bell']) {
+  for (const id of ['po-theme', 'po-preset', 'po-pet', 'po-weather', 'po-share', 'po-card', 'po-score', 'po-hist', 'po-look', 'po-bell']) {
     assert.ok(sheetById(id), id);
   }
   // relógio de 1s + som de 260ms registrados
@@ -141,7 +141,7 @@ test('toque no boneco abre o popover do agente', () => {
 test('todos os botões do topo respondem sem erro', async () => {
   for (const frag of ['estatísticas do dia', 'histórico', 'avisos no celular', 'modo econômico',
     'sons do escritório', 'dia/noite', 'tema sazonal', 'estilo do escritório',
-    'pet do escritório', 'zoom do escritório', 'compartilhar', 'modo TV']) {
+    'pet do escritório', 'clima na janela', 'zoom do escritório', 'compartilhar', 'modo TV']) {
     const b = buttonByTitle(frag);
     assert.ok(b, frag);
     await b.onclick(); // alguns handlers são async

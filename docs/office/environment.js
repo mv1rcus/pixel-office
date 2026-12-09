@@ -65,7 +65,7 @@ export function drawFloor(ctx, preset = null) {
   }
 }
 
-export function drawWall(ctx, night = 0, preset = null) {
+export function drawWall(ctx, night = 0, preset = null, t = 0, weather = null) {
   const pal = presetPal(preset);
   ctx.fillStyle = pal ? pal.wall : '#e8dcc0';
   ctx.fillRect(0, 0, COLS * TILE, TILE * 2);
@@ -105,10 +105,10 @@ export function drawWall(ctx, night = 0, preset = null) {
       ctx.fillRect(ex + 5, ey + 4, 2, 3);
       ctx.fillStyle = 'rgba(255,255,255,.5)';
       ctx.fillRect(ex + 2, ey + 2, 2, 1);
-    } else if (night < 0.5) {
+    } else if (!weather && night < 0.5) {
       ctx.fillStyle = '#fff7c2'; // sun
       ctx.fillRect(x + 6, y + 3, 5, 5);
-    } else {
+    } else if (!weather) {
       ctx.fillStyle = '#f4f1d8'; // moon
       ctx.fillRect(x + w - 13, y + 3, 5, 5);
       ctx.fillStyle = mixHex('#f4f1d8', '#131c40', 0.45);
@@ -121,6 +121,9 @@ export function drawWall(ctx, night = 0, preset = null) {
           ctx.fillRect(sx, sy, 1, 1);
         }
       }
+    }
+    if (weather === 'nublado' || weather === 'chuva' || weather === 'neve' || weather === 'tempestade') {
+      drawWeather(ctx, x, y, w, h, weather, t, wx, night);
     }
     ctx.fillStyle = '#ffffff'; // frame bars
     ctx.fillRect(x + w / 2 - 1, y, 2, h);
@@ -141,6 +144,52 @@ export function drawWall(ctx, night = 0, preset = null) {
   ctx.fillStyle = '#333';
   ctx.fillRect(15.35 * TILE + 10, 9, 2, 7);
   ctx.fillRect(15.35 * TILE + 10, 14, 5, 2);
+}
+
+// clima dentro da janela: nuvens, chuva, neve e relâmpago animados pelo tempo t
+function drawWeather(ctx, x, y, w, h, weather, t, wx, night) {
+  const tt = t || 0;
+  if (weather === 'tempestade') { // céu mais pesado
+    ctx.fillStyle = 'rgba(10,14,40,.35)';
+    ctx.fillRect(x, y, w, h);
+  }
+  if (weather !== 'neve') { // nuvens atravessando devagar
+    const nc = weather === 'tempestade' ? '#5a6070' : mixHex('#e8e8ee', '#8a90a0', night * 0.7);
+    ctx.fillStyle = nc;
+    for (let i = 0; i < 3; i++) {
+      const cx = x + ((hash(`cl${wx},${i}`) + (tt / 90) * (1 + i * 0.3)) % (w + 24)) - 12;
+      const cy = y + 2 + (hash(`cl2${wx},${i}`) % 8);
+      ctx.fillRect(Math.round(cx), cy, 14, 4);
+      ctx.fillRect(Math.round(cx) + 3, cy - 2, 8, 2);
+    }
+  }
+  if (weather === 'chuva' || weather === 'tempestade') {
+    const drops = weather === 'tempestade' ? 14 : 8;
+    ctx.fillStyle = 'rgba(140,190,255,.8)';
+    for (let i = 0; i < drops; i++) {
+      const rx = x + 2 + (hash(`r${wx},${i}`) % (w - 6));
+      const ry = y + ((hash(`r2${wx},${i}`) + tt / 22) % (h - 2));
+      ctx.fillRect(rx, Math.round(ry), 1, 3);
+      ctx.fillRect(rx - 1, Math.round(ry) + 2, 1, 1); // leve diagonal
+    }
+  }
+  if (weather === 'neve') {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (let i = 0; i < 12; i++) {
+      const fall = (hash(`s2${wx},${i}`) + tt / 55) % (h - 2);
+      const sx = x + 2 + (hash(`s${wx},${i}`) % (w - 6)) + Math.round(Math.sin(tt / 500 + i) * 2);
+      ctx.fillRect(Math.max(x + 1, Math.min(x + w - 2, sx)), y + Math.round(fall), 2, 2);
+    }
+  }
+  if (weather === 'tempestade' && ((tt / 1000 + wx * 1.7) % 5) < 0.22) { // relâmpago
+    ctx.fillStyle = 'rgba(255,255,240,.5)';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fffbe0';
+    const bx = x + 8 + (hash(`b${wx}`) % (w - 20));
+    ctx.fillRect(bx, y + 1, 2, 8);
+    ctx.fillRect(bx - 2, y + 8, 2, 6);
+    ctx.fillRect(bx - 1, y + 14, 2, 5);
+  }
 }
 
 // cor de cada IA: caneca e adesivo na mesa (quem está sentado define)

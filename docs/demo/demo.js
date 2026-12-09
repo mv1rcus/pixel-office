@@ -1,7 +1,7 @@
-import { drawOffice, SCALE } from '../office.js?v=13';
-import { demoStateAt } from './demo-scene.js?v=13';
-import { initOfficeUI } from '../ui.js?v=13';
-import { createStage } from '../zoom.js?v=13';
+import { drawOffice, SCALE } from '../office.js?v=14';
+import { demoStateAt } from './demo-scene.js?v=14';
+import { initOfficeUI } from '../ui.js?v=14';
+import { createStage } from '../zoom.js?v=14';
 
 const canvas = document.getElementById('office');
 const ctx = canvas.getContext('2d');
@@ -41,6 +41,7 @@ function loop(t) {
   lastState.theme = ui.getTheme();
   lastState.preset = ui.getPreset();
   lastState.pet = ui.getPet();
+  lastState.weather = ui.getWeather();
   // na demo a festinha de pizza vem mais cedo e volta sempre (no uso real é surpresa)
   lastState.party = (t % 90000) >= 25000 && (t % 90000) < 70000 ? { type: 'pizza' } : null;
   if (overrideLayout) {
