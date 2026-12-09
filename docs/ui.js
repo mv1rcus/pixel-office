@@ -4,16 +4,16 @@
 // Fachada: a UI vive nos módulos em docs/ui/ (format, sheets, appearance,
 // scoreboard, history, looks, alerts, share); aqui ficam só a montagem,
 // o popover do agente, o modo TV, o modo econômico e o dia/noite.
-import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=12';
-import { STATUS_PT, fmtDur, esc } from './ui/format.js?v=12';
-import { createShell } from './ui/sheets.js?v=12';
-import { createAppearance } from './ui/appearance.js?v=12';
-import { createScoreboard } from './ui/scoreboard.js?v=12';
-import { createHistory } from './ui/history.js?v=12';
-import { createLooks } from './ui/looks.js?v=12';
-import { createAlerts } from './ui/alerts.js?v=12';
-import { createShare } from './ui/share.js?v=12';
-import { createLaunch } from './ui/launch.js?v=12';
+import { TILE, COLS, ROWS, SCALE, agentPositions, setLooks, LOOK_OPTIONS, WORKING_STATES, drawOffice } from './office.js?v=13';
+import { STATUS_PT, fmtDur, esc } from './ui/format.js?v=13';
+import { createShell } from './ui/sheets.js?v=13';
+import { createAppearance } from './ui/appearance.js?v=13';
+import { createScoreboard } from './ui/scoreboard.js?v=13';
+import { createHistory } from './ui/history.js?v=13';
+import { createLooks } from './ui/looks.js?v=13';
+import { createAlerts } from './ui/alerts.js?v=13';
+import { createShare } from './ui/share.js?v=13';
+import { createLaunch } from './ui/launch.js?v=13';
 
 export function initOfficeUI(opts) {
   const { canvas, getState, editActive } = opts;
@@ -42,6 +42,7 @@ export function initOfficeUI(opts) {
   const themeBtn = shell.mkBtn('🎀', 'tema sazonal do escritório');
   const presetBtn = shell.mkBtn('🏢', 'estilo do escritório');
   const petBtn = shell.mkBtn('🐾', 'pet do escritório');
+  const zoomBtn = opts.zoomCycle ? shell.mkBtn('🔍', 'zoom do escritório: cabe na tela, tela cheia ou bem perto') : null;
   const shareBtn = shell.mkBtn('📤', 'compartilhar: imagem, vídeo e galeria de escritórios');
   const tvBtn = shell.mkBtn('📺', 'modo TV: tela cheia só com o escritório');
   const launchBtn = shell.mkBtn('➕', 'novo agente: lança uma sessão de IA numa pasta');
@@ -50,9 +51,22 @@ export function initOfficeUI(opts) {
   const ctx = {
     canvas, getState, now, opts, shell,
     agentPositions, WORKING_STATES, drawOffice, TILE, COLS, ROWS, SCALE, LOOK_OPTIONS,
-    themeBtn, presetBtn, petBtn, scoreBtn, histBtn, bellBtn, saverBtn, soundBtn, dayBtn, shareBtn, tvBtn, launchBtn,
+    themeBtn, presetBtn, petBtn, zoomBtn, scoreBtn, histBtn, bellBtn, saverBtn, soundBtn, dayBtn, shareBtn, tvBtn, launchBtn,
     looks, saveLooks, agentById,
   };
+
+  // zoom do escritório (palco rolável, ver zoom.js)
+  if (zoomBtn) {
+    zoomBtn.onclick = () => {
+      const m = opts.zoomCycle();
+      zoomBtn.classList.toggle('on', m !== 'fit');
+      shell.showToast(m === 'big'
+        ? 'Zoom: tela cheia. Arraste o escritório pros lados.'
+        : m === 'max'
+          ? 'Zoom: bem perto. Arraste pra passear pelo escritório.'
+          : 'Zoom: escritório inteiro na tela.', 2400);
+    };
+  }
 
   // ---- tema / preset / pet ----------------------------------------------------
   const appearance = createAppearance(ctx);
